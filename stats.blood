@@ -1,0 +1,149 @@
+namespace chartur
+
+// Neumaier summation keeps low bits even when consecutive terms cancel.
+// Rolling windows remove an old value by adding its negative.
+@derive(Copy)
+priv struct StatSum {
+    total: f64 = 0.0
+    correction: f64 = 0.0
+}
+
+priv fn stat_add(mut sum: StatSum, value: f64) {
+    let next = sum.total + value
+    if std.f64.abs(sum.total) >= std.f64.abs(value) {
+        sum.correction += (sum.total - next) + value
+    } else {
+        sum.correction += (value - next) + sum.total
+    }
+    sum.total = next
+}
+
+priv fn stat_total(sum: StatSum) -> f64 { sum.total + sum.correction }
+
+priv fn stat_write(mut out: Series, row: u64, value: f64) {
+    if value.is_finite() {
+        out.values[row] = value
+        out.valid[row] = true
+    }
+}
+
+priv fn stat_constant(mut out: Series, value: f64) {
+    for i in 0..out.values.len() { stat_write(mut out, i, value) }
+}
+
+priv fn stat_x(xs: Vec<f64>, row: u64) -> f64 {
+    if xs.is_empty() { row.to_f64() } else { xs[row] }
+}
+
+// Center on a real observation and scale x before computing covariance.
+// Raw sums of x² lose the trend when a small range sits on a large offset.
+priv fn fit_line(series: Series, xs: Vec<f64>, mut out: Series) {
+    let rows = series.values.len()
+    let x0 = 0.0f64
+    let y0 = 0.0f64
+    let scale = 0.0f64
+    let count = 0u64
+    let ysum = StatSum {}
+    let offsets = StatSum {}
+    for i in 0..rows {
+        if !valid_at(series, i) { continue }
+        let x = stat_x(xs, i)
+        let y = series.values[i]
+        if count == 0 { x0 = x; y0 = y }
+        scale = std.f64.max(scale, std.f64.abs(x - x0))
+        stat_add(mut ysum, y)
+        stat_add(mut offsets, y - y0)
+        count += 1
+    }
+    if count == 0 { return }
+    let n = count.to_f64()
+    let mean = stat_total(ysum) / n
+    if scale == 0.0 {
+        stat_constant(mut out, mean)
+        return
+    }
+    let xsum = StatSum {}
+    for i in 0..rows {
+        if valid_at(series, i) { stat_add(mut xsum, (stat_x(xs, i) - x0) / scale) }
+    }
+    let mx = stat_total(xsum) / n
+    let my = stat_total(offsets) / n
+    let xx = StatSum {}
+    let xy = StatSum {}
+    for i in 0..rows {
+        if !valid_at(series, i) { continue }
+        let dx = (stat_x(xs, i) - x0) / scale - mx
+        let dy = (series.values[i] - y0) - my
+        stat_add(mut xx, dx * dx)
+        stat_add(mut xy, dx * dy)
+    }
+    let slope = stat_total(xy) / stat_total(xx)
+    if slope == 0.0 {
+        stat_constant(mut out, mean)
+        return
+    }
+    for i in 0..rows {
+        let dx = (stat_x(xs, i) - x0) / scale - mx
+        stat_write(mut out, i, mean + slope * dx)
+    }
+}
+
+priv fn stat_window(series: Series, window: u64, mut out: Series) {
+    if window == 0 || window > series.values.len() { return }
+    let sum = StatSum {}
+    let run = 0u64
+    for i in 0..series.values.len() {
+        if !valid_at(series, i) {
+            sum = StatSum {}
+            run = 0
+            continue
+        }
+        if run >= window { stat_add(mut sum, -series.values[i-window]) }
+        stat_add(mut sum, series.values[i])
+        run += 1
+        if run >= window { stat_write(mut out, i, stat_total(sum) / window.to_f64()) }
+    }
+}
+
+// One transformed value per source row. Call once per panel in facet order.
+// An empty xs uses zero-based row indices for least-squares regression.
+pub fn transform_series(series: Series, xs: Vec<f64>, stat: str, window: u64) -> Series {
+    let rows = series.values.len()
+    let out = Series {
+        name: series.name.clone(),
+        values: Vec.filled<f64>(rows, 0.0),
+        valid: Vec.filled<bool>(rows, false)
+    }
+    if !series.valid.is_empty() && series.valid.len() != rows { return out }
+    if stat == "identity" { return series.clone() }
+    if stat == "rolling" {
+        stat_window(series, window, mut out)
+    } else if stat == "regression" {
+        if xs.is_empty() || xs.len() == rows { fit_line(series, xs, mut out) }
+    } else if stat == "median" {
+        let values = [series.values[i] for i in 0..rows if valid_at(series, i)]
+        let n = values.len()
+        if n == 0 { return out }
+        values.sort()
+        let middle = values[n / 2]
+        let median = if n % 2 == 0 { (values[n/2-1] + middle) * 0.5 } else { middle }
+        stat_constant(mut out, median)
+    } else if stat == "mean" || stat == "cumulative" {
+        let sum = StatSum {}
+        let count = 0u64
+        for i in 0..rows {
+            if !valid_at(series, i) { continue }
+            stat_add(mut sum, series.values[i])
+            count += 1
+            if stat == "cumulative" { stat_write(mut out, i, stat_total(sum)) }
+        }
+        if stat == "mean" && count > 0 { stat_constant(mut out, stat_total(sum) / count.to_f64()) }
+    } else if stat == "change" {
+        for i in 0..rows {
+            if i > 0 && valid_at(series, i) && valid_at(series, i-1) {
+                stat_write(mut out, i, series.values[i] - series.values[i-1])
+            }
+        }
+    }
+    out
+}

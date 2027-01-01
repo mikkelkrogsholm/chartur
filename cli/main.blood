@@ -11,6 +11,7 @@ Read a .json chart, a CSV or TSV file, or "-" for stdin (4 MiB maximum).
 JSON charts contain their own settings. Errors go to stderr as JSON.
 
 CSV options
+  --spec FILE    read settings from JSON instead of inline options, including layers
   --x COLUMN     category or scatter x column (default first)
   --y COLUMNS    comma-separated series names (default all others)
   --type TYPE    line (default), area, bar, stacked, horizontal, scatter, slope, dot, dumbbell or difference
@@ -29,6 +30,7 @@ priv struct Command {
     fit: bool = false
     spec: chartur.Spec
     customized: bool = false
+    options: str = ""
 }
 
 priv fn integer(flag: str, text: str) -> u64 fails { Problem } {
@@ -48,7 +50,7 @@ priv fn command(args: Vec<str>) -> Command fails { Problem } {
         let flag = args[i]
         i += 1
         let output = flag == "-o" || flag == "--output"
-        if !output { cmd.customized = true }
+        if !output && flag != "--spec" { cmd.customized = true }
         if flag == "--compact" {
             cmd.spec.compact = true
             continue
@@ -65,6 +67,11 @@ priv fn command(args: Vec<str>) -> Command fails { Problem } {
         let value = args[i]
         match flag {
             "-o" | "--output" => cmd.output = value.clone(),
+            "--spec" => {
+                if value.is_empty() { fail Problem { message: "Expected a file path for --spec" } }
+                if !cmd.options.is_empty() { fail Problem { message: "Use --spec only once" } }
+                cmd.options = value.clone()
+            },
             "--type" => cmd.spec.kind = value.clone(),
             "--x" => cmd.spec.x = value.clone(),
             "--x-label" => cmd.spec.x_label = value.clone(),
@@ -89,6 +96,10 @@ priv fn command(args: Vec<str>) -> Command fails { Problem } {
         }
         i += 1
     }
+    if !cmd.options.is_empty() {
+        if cmd.customized { fail Problem { message: "Set all CSV options in the --spec file or use inline options alone" } }
+        if cmd.options == "-" && cmd.input == "-" { fail Problem { message: "Only one of INPUT and --spec may read stdin" } }
+    }
     cmd
 }
 
@@ -100,14 +111,24 @@ priv fn read_input(path: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails {
     }
 }
 
-priv fn parse(cmd: Command, input: str) -> chartur.Chart fails { Problem } {
-    let json = if cmd.input == "-" {
+priv fn json_input(cmd: Command, input: str) -> bool {
+    if cmd.input == "-" {
         let start = if input.starts_with("\u{feff}") { 3u64 } else { 0u64 }
         let text: view str = input[start..]
         text.trim().starts_with("{")
     }
         else { std.text.ascii_lower_str(cmd.input).ends_with(".json") }
-    if json {
+}
+
+priv fn parse_combined(cmd: Command, input: str, options: str) -> chartur.Chart fails { Problem } {
+    if input.trim().is_empty() || json_input(cmd, input) {
+        fail Problem { message: "--spec requires a nonempty CSV or TSV input" }
+    }
+    chartur.parse_request(options, input)
+}
+
+priv fn parse(cmd: Command, input: str) -> chartur.Chart fails { Problem } {
+    if json_input(cmd, input) {
         if cmd.customized { fail Problem { message: "Set chart options inside the JSON input" } }
         return chartur.parse_json(input)
     }
@@ -122,7 +143,8 @@ priv fn run(args: Vec<str>) needs { std.sys.Stdio, std.sys.Fs } fails { Problem,
     }
     let cmd = command(args)?
     let input = read_input(cmd.input)?
-    let chart = parse(cmd, input)?
+    let chart = if cmd.options.is_empty() { parse(cmd, input)? }
+        else { parse_combined(cmd, input, read_input(cmd.options)?)? }
     if !chart.error.is_empty() { fail Problem { message: chart.error.clone() } }
     let content = if cmd.fit {
         let plan = chartur.fit(chart)
@@ -141,9 +163,14 @@ priv fn run(args: Vec<str>) needs { std.sys.Stdio, std.sys.Fs } fails { Problem,
         std.sys.Stdio.write_out(content)?
         if !content.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
     } else {
-        if cmd.input != "-" && std.sys.Fs.exists(cmd.output)? &&
-            std.sys.Fs.resolve(cmd.input)? == std.sys.Fs.resolve(cmd.output)? {
-            fail Problem { message: "Choose an output path different from the input" }
+        if std.sys.Fs.exists(cmd.output)? {
+            let path = std.sys.Fs.resolve(cmd.output)?
+            if cmd.input != "-" && std.sys.Fs.resolve(cmd.input)? == path {
+                fail Problem { message: "Choose an output path different from the input" }
+            }
+            if !cmd.options.is_empty() && cmd.options != "-" && std.sys.Fs.resolve(cmd.options)? == path {
+                fail Problem { message: "Choose an output path different from the --spec file" }
+            }
         }
         std.sys.write_text(cmd.output, content)?
     }

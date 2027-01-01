@@ -58,3 +58,53 @@ test "numeric tick omissions affect fit even with no categorical axis" {
     assert o.coverage.skipped_ticks > 0
     assert fit(c).width > c.spec.width
 }
+
+test "long CSV maps a string column to panels and a numeric column to x" {
+    let c = parse_request(r#"{"type":"layers","facetBy":"Site","numericX":true,"layers":[{"mark":"point","y":"Score"},{"mark":"line","stat":"regression","y":"Score"}]}"#,
+        "Site,Minute,Score\nNorth,1,7\nSouth,2,18\nNorth,4,9\nSouth,7,6")
+    assert c.error == ""
+    assert c.series.len() == 1 && c.xs[2] == 4.0
+    assert c.spec.facet[3] == "South"
+    let o = render(c)
+    assert o.error.is_empty() && o.svg.contains("data-panel=\"1\"")
+    assert o.report.contains("xDomain")
+    assert render_page(c).html.contains("<td>North</td><td>1</td><td>7</td>")
+}
+
+test "CSV cannot reuse a facet dimension or combine two grouping strategies" {
+    let csv = "Site,Month,Score\nNorth,1,2"
+    assert !parse_csv(csv,Spec {kind:"layers",facet_by:"Site",x:"Site"}).error.is_empty()
+    assert !parse_csv(csv,Spec {kind:"layers",facet_by:"Site",facet:["West"]}).error.is_empty()
+    assert !parse_csv(csv,Spec {kind:"layers",facet_by:"Site",y:"Site"}).error.is_empty()
+}
+
+test "compose keeps the original unmodified and computes stacked extents" {
+    let source = Chart {spec:Spec {kind:"stacked"},categories:["A","B"],
+        series:[Series {name:"East",values:[-8.0,12.0]},Series {name:"West",values:[-5.0,7.0]}]}
+    let c = compose(source,[Layer {mark:"rule",value:.Some(10.0)}])
+    assert c.spec.recipe == "stacked" && c.spec.layers.len() == 1
+    assert source.spec.kind == "stacked" && source.spec.layers.is_empty()
+    let o = render(c)
+    assert o.svg.contains("data-recipe=\"stacked\"") && o.svg.contains("data-rule")
+}
+
+test "size binds area across panels, omitting zero and missing sizes" {
+    let c = parse_json(r#"{"type":"layers","width":720,"height":520,"categories":["A","B","A","B"],"facet":["N","N","S","S"],"series":[{"name":"Rate","values":[5,6,7,8]},{"name":"Count","values":[25,0,100,null]}],"layers":[{"mark":"point","y":"Rate","size":"Count"}]}"#)
+    let o = render(c)
+    assert o.error.is_empty()
+    assert o.report.contains("sizeScale")
+    assert o.report.contains("zero or missing")
+    assert o.svg.contains("r=\"4.5\"") && o.svg.contains("r=\"9\"")
+    c.series[1].values[0] = -1.0
+    assert render(c).error.contains("negative")
+    c.series[1].values = [0.0,0.0,0.0,0.0]
+    assert !render(c).error.is_empty()
+}
+
+test "warn about low contrast without silently replacing a chosen color" {
+    let c = parse_json(r##"{"type":"layers","layers":[{"mark":"point","y":"A","color":"#FFFFFe"}],"categories":["Jan"],"series":[{"name":"A","values":[5]}]}"##)
+    let out = render(c)
+    assert out.error.is_empty()
+    assert out.report.contains("3:1 contrast")
+    assert out.svg.contains("#FFFFFe")
+}

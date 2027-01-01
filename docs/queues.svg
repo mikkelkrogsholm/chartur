@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="610" viewBox="0 0 1080 610" role="img" aria-label="Longer queues, fewer return visits" lang="en" font-family="Arial, Liberation Sans, sans-serif">
+<title>Longer queues, fewer return visits</title><desc>Each point represents one venue. Dashed lines show the trend within each shift. Panels: Morning. Evening. Scale: linear. Return rate (point). Linear fit (line, regression). Input ranges: Return rate: 39% – 84%. Visitors: 120 – 1200.  Illustrative data</desc>
+<rect width="1080" height="610" fill="#fffdf8"/>
+<text data-role="title" x="46.44" y="74.39" font-size="37.24" fill="#142c31" text-anchor="start" font-weight="700">Longer queues, fewer return visits</text>
+<text data-role="subtitle" x="46.44" y="107.62" font-size="18.05" fill="#526568" text-anchor="start" font-weight="400">Each point represents one venue. Dashed lines show the trend within each shift.</text>
+<circle cx="53.44" cy="138.18" r="4.5" stroke="#007568" stroke-width="2" fill="#007568"/><text data-role="legend" x="66.44" y="143.34" font-size="16.12" fill="#142c31" text-anchor="start" font-weight="400">Return rate</text>
+<path d="M171.72 138.18h14" stroke="#BC4217" stroke-width="3.2" stroke-dasharray="7 5"/><text data-role="legend" x="191.72" y="143.34" font-size="16.12" fill="#142c31" text-anchor="start" font-weight="400">Linear fit</text>
+<text data-role="source" x="46.44" y="569.74" font-size="14.83" fill="#526568" text-anchor="start" font-weight="400">Source: Illustrative data</text>
+<text data-role="x-label" x="540" y="539.43" font-size="16.12" fill="#142c31" text-anchor="middle" font-weight="700">Average wait in minutes</text>
+<text data-role="size-title" x="46.44" y="189.76" font-size="16.12" fill="#142c31" text-anchor="start" font-weight="700">Area · Visitors</text>
+<circle data-size-key="0" cx="188.87" cy="184.28" r="4.5" stroke="#526568" stroke-width="1.25" fill="none"/><text data-role="size-key" x="201.43" y="189.76" font-size="16.12" fill="#142c31" text-anchor="start" font-weight="400">300</text>
+<circle data-size-key="1" cx="254.78" cy="184.28" r="9" stroke="#526568" stroke-width="1.25" fill="none"/><text data-role="size-key" x="271.84" y="189.76" font-size="16.12" fill="#142c31" text-anchor="start" font-weight="400">1200</text>
+<g data-panel="0" transform="translate(0 218.4)">
+<text data-role="facet" x="24.36" y="5.39" font-size="12.1" fill="#142c31" text-anchor="start" font-weight="700">Morning</text>
+<path d="M66.89 261.56L493.93 261.56" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="265.19" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="20.0">20%</text>
+<path d="M66.89 205.64L493.93 205.64" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="209.27" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="40.0">40%</text>
+<path d="M66.89 149.72L493.93 149.72" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="153.35" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="60.0">60%</text>
+<path d="M66.89 93.8L493.93 93.8" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="97.43" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="80.0">80%</text>
+<path d="M66.89 37.88L493.93 37.88" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="41.51" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="100.0">100%</text>
+<path d="M66.89 264.56L66.89 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="66.89" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="0.0">0</text>
+<path d="M152.3 264.56L152.3 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="152.3" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="2.5">2.5</text>
+<path d="M237.71 264.56L237.71 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="237.71" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="5.0">5</text>
+<path d="M323.11 264.56L323.11 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="323.11" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="7.5">7.5</text>
+<path d="M408.52 264.56L408.52 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="408.52" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="10.0">10</text>
+<path d="M493.93 264.56L493.93 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="493.93" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="12.5">12.5</text>
+<g data-layer="0" data-mark="point"><title>Return rate</title>
+<circle data-row="0" cx="101.05" cy="82.62" r="4.57" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="1" cx="135.22" cy="104.98" r="7.62" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="2" cx="152.3" cy="88.21" r="4.93" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="3" cx="169.38" cy="118.96" r="6.36" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="4" cx="203.54" cy="113.37" r="9" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="5" cx="254.79" cy="144.13" r="5.45" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="6" cx="271.87" cy="135.74" r="6.97" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="7" cx="306.03" cy="155.31" r="5.32" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="8" cx="340.19" cy="177.68" r="8.05" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="9" cx="374.36" cy="163.7" r="5.39" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="10" cx="442.68" cy="191.66" r="4.35" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="11" cx="476.84" cy="208.43" r="4.93" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/></g>
+<g data-layer="1" data-mark="line"><title>Linear fit</title>
+<path data-line="1" d="M101.05 86.38L135.22 97.37L152.3 102.86L169.38 108.36L203.54 119.34L254.79 135.82L271.87 141.31L306.03 152.3L340.19 163.29L374.36 174.27L442.68 196.24L476.84 207.23" stroke="#BC4217" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+</g>
+</g>
+<g data-panel="1" transform="translate(550.48 218.4)">
+<text data-role="facet" x="24.36" y="5.39" font-size="12.1" fill="#142c31" text-anchor="start" font-weight="700">Evening</text>
+<path d="M66.89 261.56L493.93 261.56" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="265.19" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="20.0">20%</text>
+<path d="M66.89 205.64L493.93 205.64" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="209.27" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="40.0">40%</text>
+<path d="M66.89 149.72L493.93 149.72" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="153.35" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="60.0">60%</text>
+<path d="M66.89 93.8L493.93 93.8" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="97.43" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="80.0">80%</text>
+<path d="M66.89 37.88L493.93 37.88" stroke="#e0e5df" stroke-width="1"/>
+<text data-role="y" x="54.89" y="41.51" font-size="11" fill="#526568" text-anchor="end" font-weight="400" data-tick="100.0">100%</text>
+<path d="M66.89 264.56L66.89 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="66.89" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="0.0">0</text>
+<path d="M152.3 264.56L152.3 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="152.3" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="2.5">2.5</text>
+<path d="M237.71 264.56L237.71 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="237.71" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="5.0">5</text>
+<path d="M323.11 264.56L323.11 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="323.11" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="7.5">7.5</text>
+<path d="M408.52 264.56L408.52 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="408.52" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="10.0">10</text>
+<path d="M493.93 264.56L493.93 268.56" stroke="#8c9f9e" stroke-width="1"/>
+<text data-role="x" x="493.93" y="282.79" font-size="11" fill="#526568" text-anchor="middle" font-weight="400" data-xtick="12.5">12.5</text>
+<g data-layer="0" data-mark="point"><title>Return rate</title>
+<circle data-row="0" cx="118.14" cy="116.17" r="4.35" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="1" cx="152.3" cy="135.74" r="6.47" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="2" cx="169.38" cy="124.55" r="4.11" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="3" cx="203.54" cy="149.72" r="7.26" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="4" cx="220.62" cy="141.33" r="5.69" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="5" cx="271.87" cy="160.9" r="6.2" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="6" cx="306.03" cy="149.72" r="7.35" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="7" cx="323.11" cy="163.7" r="7.92" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="8" cx="374.36" cy="166.49" r="4.5" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="9" cx="391.44" cy="174.88" r="5.63" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="10" cx="442.68" cy="180.47" r="4.72" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/><circle data-row="11" cx="476.84" cy="174.88" r="2.85" fill="#007568" fill-opacity="1" stroke="none" stroke-width="1.35"/></g>
+<g data-layer="1" data-mark="line"><title>Linear fit</title>
+<path data-line="1" d="M118.14 125.42L152.3 131.02L169.38 133.83L203.54 139.43L220.62 142.23L271.87 150.64L306.03 156.25L323.11 159.05L374.36 167.46L391.44 170.26L442.68 178.67L476.84 184.28" stroke="#BC4217" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+</g>
+</g>
+</svg>

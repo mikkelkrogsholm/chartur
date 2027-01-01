@@ -11,6 +11,23 @@ if "$root/examples/blood/create.sh" "$demo" 2>/dev/null; then
     exit 1
 fi
 test -z "$(find "$demo" -type l -print)"
+# Compile the quick start in a separate workspace.
+cd "$root"
+node - "$demo/consumer_tests.blood" <<'JS'
+const fs = require('node:fs');
+const readme = fs.readFileSync('README.md', 'utf8');
+const block = lang => readme.split('```' + lang + '\n')[1].split('```')[0].trim();
+const blood = block('blood').split('\n').map(line => '    ' + line).join('\n');
+fs.appendFileSync(process.argv[2], `
+test "README builder and JSON share the same rendering" {
+${blood}
+    assert result.error.is_empty()
+    let json_result = chartur.render(chartur.parse_json(r#"${block('json')}"#))
+    assert json_result.error.is_empty()
+    assert result.svg == json_result.svg
+}
+`);
+JS
 (
     cd -- "$demo"
     blood check
@@ -39,3 +56,10 @@ assert.ok(report.domain[0] <= -8 && report.domain[1] >= 14);
 console.log('Blood consumer passed. Five rows, four signed bars and one missing observation.');
 JS
 )
+
+# Keep the preview in sync with both forms of the documented input.
+build/chartur render examples/grammar/queues.csv --spec examples/grammar/queues.json > "$tmp/csv.svg"
+build/chartur render examples/grammar/venues.json > "$tmp/json.svg"
+cmp docs/queues.svg "$tmp/csv.svg"
+cmp docs/queues.svg "$tmp/json.svg"
+echo "README chart matches the CSV and JSON examples."

@@ -38,3 +38,30 @@ test "invalid flags and missing arguments produce useful errors" {
     assert command_error(["render", "a.json", "--title", "x"]).contains("JSON")
     assert command_error(["render", "a.csv", "--other", "x"]).contains("Unknown")
 }
+
+test "load grammar settings independently of CSV or TSV and output path" {
+    let cmd = command(["render", "-", "--spec", "settings.json", "-o", "result.svg"])?
+    assert cmd.options == "settings.json" && cmd.output == "result.svg" && !cmd.customized
+    let options = r#"{"type":"layers","recipe":"scatter","layers":[{"mark":"rule","value":2}]}"#
+    let c = parse_combined(cmd, "x\ty\n1\t2\n3\t4", options)?
+    assert c.error == "" && c.xs[1] == 3.0 && c.spec.layers[0].value == .Some(2.0)
+    assert command(["inspect", "data.csv", "--spec", "-"])?.options == "-"
+    assert command(["fit", "data.csv", "--spec", "settings.json"])?.fit
+    assert command(["html", "data.csv", "--spec", "settings.json"])?.html
+}
+
+test "spec file cannot silently override inline options, a second spec or JSON input" {
+    assert command_error(["render","data.csv","--spec"]).contains("--spec")
+    assert command_error(["render","data.csv","--spec",""]).contains("--spec")
+    assert command_error(["render","data.csv","--spec","a","--spec","b"]).contains("--spec")
+    assert command_error(["render","data.csv","--spec","a","--type","bar"]).contains("--spec")
+    assert command_error(["render","data.csv","--zero","--spec","a"]).contains("--spec")
+    assert command_error(["render","-","--spec","-"]).contains("stdin")
+    let cmd = command(["inspect","-","--spec","a"])?
+    for input in ["", " ", "{}", "\u{feff}  { \"x\": 3 }"] {
+        let message = try { parse_combined(cmd,input,"{}")?.error } catch {
+            Problem { message } => message
+        }
+        assert message.contains("nonempty CSV")
+    }
+}

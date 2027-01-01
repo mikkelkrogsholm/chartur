@@ -7,6 +7,13 @@ pub struct Annotation {
 }
 
 pub struct Spec {
+    pub facet_by: str = ""
+    pub numeric_x: bool = false
+    pub recipe: str = ""
+    pub layers: Vec<Layer> = []
+    pub facet: Vec<str> = []
+    pub columns: u64 = 2
+    pub scale: str = "linear"
     pub kind: str = "line"
     pub theme: str = "paper"
     pub title: str = ""
@@ -61,4 +68,17 @@ pub struct Coverage {
     pub shortened: u64 = 0
     pub skipped_values: u64 = 0
     pub missing_reference_label: bool = false
+}
+
+pub struct Layer {
+    pub size: str = ""
+    pub mark: str
+    pub y: str = ""
+    pub y2: str = ""
+    pub color: str = ""
+    pub label: str = ""
+    pub stat: str = "identity"
+    pub window: u64 = 3
+    pub value: Option<f64> = .None
+    pub dashed: bool = false
 }

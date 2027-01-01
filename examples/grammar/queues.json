@@ -1,0 +1,18 @@
+{
+  "type": "layers",
+  "title": "Longer queues, fewer return visits",
+  "subtitle": "Each point represents one venue. Dashed lines show the trend within each shift.",
+  "source": "Illustrative data",
+  "width": 1080,
+  "height": 610,
+  "x": "Wait",
+  "numericX": true,
+  "xLabel": "Average wait in minutes",
+  "unit": "%",
+  "facetBy": "Shift",
+  "columns": 2,
+  "layers": [
+    {"mark": "point", "y": "Return rate", "size": "Visitors", "color": "#007568"},
+    {"mark": "line", "y": "Return rate", "stat": "regression", "label": "Linear fit", "dashed": true, "color": "#BC4217"}
+  ]
+}

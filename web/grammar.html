@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Compose charts with marks, statistics, scales and facets. Edit Chartur's Grammar of Graphics in JSON and render SVG offline with Blood.">
+<title>Chartur Grammar</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <button id="toStudio" aria-label="Back to Studio" title="Back to Studio" hidden><i data-icon="left"></i><span>Studio</span></button>
+  <h1>
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path fill="currentColor" d="M1 15h6v15H1zM9 8h6v22H9zM17 13h6v17h-6zM25 2h6v28h-6z"/>
+    </svg>
+    Chartur <span>Grammar</span>
+  </h1>
+  <div class="history">
+    <button class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" disabled><i data-icon="undo"></i></button>
+    <button class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl or ⌘ Shift Z)" disabled><i data-icon="redo"></i></button>
+  </div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <button id="open" aria-label="Open JSON file" title="Open a layered chart specification"><i data-icon="folder"></i><span>Open file</span></button>
+  <button id="saveJSON" class="outline" aria-label="Download JSON" title="Download editable specification"><i data-icon="download"></i>JSON</button>
+  <button id="saveHTML" class="outline" aria-label="Download HTML" title="Download a responsive chart with an accessible data table"><i data-icon="download"></i>HTML</button>
+  <button id="saveSVG" class="primary" aria-label="Download SVG" title="Download scalable vector graphic"><i data-icon="download"></i>SVG</button>
+</header>
+<main>
+  <section id="workspace" aria-label="Preview and examples">
+    <div class="stage">
+      <div id="canvas"><div id="chart"></div></div>
+      <div class="tools">
+        <button id="status" title="Inspect chart"></button>
+        <button id="warnings" title="Inspect warnings" hidden><i data-icon="alert"></i><span></span></button>
+        <button class="icon" id="expand" aria-label="Expand preview" title="Expand preview"><i data-icon="expand"></i></button>
+      </div>
+    </div>
+    <section class="examples" aria-label="Chart examples">
+      <div class="row heading">
+        <h2>Examples</h2>
+        <button class="icon" id="previous" title="Previous example" aria-label="Previous example"><i data-icon="left"></i></button>
+        <button class="icon" id="next" title="Next example" aria-label="Next example"><i data-icon="right"></i></button>
+      </div>
+      <div id="gallery"></div>
+    </section>
+  </section>
+  <aside aria-label="Chart editor">
+    <nav aria-label="Editor mode">
+      <button data-panel="layers" aria-pressed="true"><i data-icon="layers"></i>Layers</button>
+      <button data-panel="json"><i data-icon="code"></i>JSON</button>
+      <button data-panel="data"><i data-icon="table"></i>Data</button>
+      <button data-panel="inspect"><i data-icon="inspect"></i>Inspect</button>
+    </nav>
+    <section id="layers" class="panel" aria-label="Edit layers">
+      <div class="row heading">
+        <h2>Drawing order</h2>
+        <button id="add"><i data-icon="plus"></i>Add layer</button>
+      </div>
+      <div id="recipe"></div><div id="stack"></div>
+      <div id="settings"></div>
+    </section>
+    <section id="json" class="panel" aria-label="Edit JSON" hidden>
+      <div class="row heading">
+        <h2>Specification</h2>
+        <button id="format" title="Format JSON"><i data-icon="align"></i>Format</button>
+        <button id="copy" title="Copy JSON"><i data-icon="copy"></i>Copy</button>
+      </div>
+      <div class="editor">
+        <pre id="numbers" aria-hidden="true"></pre>
+        <div class="code">
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea id="source" aria-label="Chart JSON" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+        </div>
+      </div>
+      <div class="meta row"><span id="validation" role="status"></span><button id="restore">Restore last valid</button></div>
+    </section>
+    <section id="data" class="panel" aria-label="Source data" hidden>
+      <div class="row heading">
+        <h2 id="rowCount">Data</h2>
+        <button class="icon" id="back" title="Previous rows" aria-label="Previous rows"><i data-icon="left"></i></button>
+        <button class="icon" id="forward" title="Next rows" aria-label="Next rows"><i data-icon="right"></i></button>
+      </div>
+      <div id="grid" tabindex="0" role="region" aria-label="Source data table"></div>
+      <p>Edit any value. Clear a cell to leave a gap. Change categories and column names in JSON.</p>
+    </section>
+    <section id="inspect" class="panel" aria-label="Rendering report" hidden>
+      <div class="row heading">
+        <h2>Rendering report</h2>
+        <button id="saveReport"><i data-icon="download"></i>JSON</button>
+      </div>
+      <div id="messages"></div>
+      <pre id="report"></pre>
+    </section>
+    <div id="problem" role="alert" hidden><strong id="headline"></strong><p id="reason"></p></div>
+  </aside>
+</main>
+<dialog id="full" aria-label="Expanded preview">
+  <button class="icon" id="close" aria-label="Close preview"><i data-icon="x"></i></button>
+  <div id="large"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>/* APP */</script>
+</body>
+</html>

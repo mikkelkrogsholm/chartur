@@ -1,5 +1,15 @@
 namespace chartur
 
+// Units belong to the value axis. A third variable mapped only to point
+// area, or an unused column retained for editing, has its own units.
+fn uses_value_unit(s: Spec, name: str) -> bool {
+    if s.kind != "layers" || !s.recipe.is_empty() { return true }
+    for layer in s.layers {
+        if layer.y == name || layer.y2 == name { return true }
+    }
+    false
+}
+
 fn data_json(chart: Chart) -> str {
     let json = "{\"categories\":${std.json.encode(chart.categories)},\"series\":["
     for j in 0..chart.series.len() {
@@ -14,7 +24,8 @@ fn data_json(chart: Chart) -> str {
         json.push("]}")
     }
     json.push("]")
-    if chart.spec.kind == "scatter" { json.push(",\"xs\":${std.json.encode(chart.xs)}") }
+    if !chart.spec.facet.is_empty() { json.push(",\"facet\":${std.json.encode(chart.spec.facet)}") }
+    if !chart.xs.is_empty() { json.push(",\"xs\":${std.json.encode(chart.xs)}") }
     json.push("}")
     move json
 }
@@ -31,7 +42,7 @@ fn result_report(chart: Chart, l: Layout, bytes: u64, placed: u64, issues: Vec<s
     r.push(",\"warnings\":${std.json.encode(issues)}")
     r.push(",\"plot\":{\"x\":${px(l.left)},\"y\":${px(l.top)},\"width\":${px(l.right-l.left)},\"height\":${px(l.bottom-l.top)}}")
     r.push(",\"domain\":[${std.json.encode(l.axis.lo)},${std.json.encode(l.axis.hi)}],\"ticks\":${std.json.encode(l.axis.ticks)}")
-    if s.kind == "scatter" {
+    if s.kind == "scatter" || (s.kind == "layers" && !chart.xs.is_empty()) {
         r.push(",\"xDomain\":[${std.json.encode(l.x_axis.lo)},${std.json.encode(l.x_axis.hi)}]")
     }
     r.push("}")
@@ -50,6 +61,23 @@ pub fn render(chart: Chart) -> Output {
     let name = if s.title.is_empty() { "${s.kind} · ${chart.series[0].name}" } else { s.title.clone() }
     let count = 0u64
     let desc = "${s.subtitle} "
+    if s.kind == "layers" {
+        let da = s.locale == "da"
+        if !s.recipe.is_empty() { desc.push("${s.recipe}. ") }
+        if !s.facet.is_empty() {
+            desc.push(if da { "Paneler: " } else { "Panels: " })
+            for group in facet_names(s) { desc.push("$group. ") }
+        }
+        desc.push(if da { "Skala: " } else { "Scale: " })
+        desc.push("${s.scale}. ")
+        for layer in s.layers {
+            desc.push("${layer_title(layer)} (${layer.mark}")
+            if layer.stat != "identity" { desc.push(", ${layer.stat}") }
+            if layer.value is .Some(v) { desc.push(", ${format_value(s,v)}") }
+            desc.push("). ")
+        }
+        desc.push(if da { "Rådata: " } else { "Input ranges: " })
+    }
     for line in chart.series {
         let first = true
         let min = 1e18f64
@@ -64,7 +92,12 @@ pub fn render(chart: Chart) -> Output {
             }
         }
         if !first {
-            desc.push("${line.name}: ${format_value(s,min)} – ${format_value(s,max)}. ")
+            if uses_value_unit(s,line.name) {
+                desc.push("${line.name}: ${format_value(s,min)} – ${format_value(s,max)}. ")
+            } else {
+                let da = s.locale == "da"
+                desc.push("${line.name}: ${exact_number(min,da)} – ${exact_number(max,da)}. ")
+            }
         }
     }
     if s.reference is .Some(v) { desc.push("${s.reference_label} ${format_value(s,v)}. ") }
@@ -77,6 +110,10 @@ pub fn render(chart: Chart) -> Output {
     let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${s.width}\" height=\"${s.height}\" viewBox=\"0 0 ${s.width} ${s.height}\" role=\"img\" aria-label=\"${escape_xml(name)}\" lang=\"${s.locale}\" font-family=\"Arial, Liberation Sans, sans-serif\">\n"
     svg.push("<title>${escape_xml(name)}</title><desc>${escape_xml(desc)}</desc>\n")
     svg.push("<rect width=\"${s.width}\" height=\"${s.height}\" fill=\"${p.bg}\"/>\n")
+    if s.kind == "layers" {
+        if s.recipe.is_empty() { return render_layers(chart,mut svg,count) }
+        return render_layers(expand_recipe(chart),mut svg,count)
+    }
     let l = layout(chart,p,mut svg)
     if l.right-l.left < 80.0 || l.bottom-l.top < 65.0 { return reject("Insufficient plot space. Increase width or height, or shorten labels.") }
     if !(l.axis.hi > l.axis.lo && l.x_axis.hi > l.x_axis.lo) { return reject("Range too small to represent. Rescale the data.") }
@@ -86,7 +123,7 @@ pub fn render(chart: Chart) -> Output {
     let coverage = Coverage {possible:if s.kind == "scatter" { 0u64 } else { rows }}
     axes(mut svg,chart,l,p,mut coverage,mut issues)
     let dense = dense_points(chart,l.right-l.left)
-    marks(mut svg,chart,l,p,dense,mut coverage,mut issues)
+    marks(mut svg,chart,l,p,dense,n,mut coverage,mut issues)
     let placed = annotate(mut svg,chart,l,p,dense,mut coverage,mut issues)
     direct_labels(mut svg,chart,l,p,mut issues)
     svg.push("</svg>\n")

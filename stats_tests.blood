@@ -1,0 +1,114 @@
+namespace chartur
+
+test "statistics preserve names, row order and input values" {
+    let source = Series {name:"Sales", values:[-1.0, 7.0, 8.0, 1.0]}
+    let raw = transform_series(source, [], "identity", 3)
+    assert raw.values == source.values && raw.valid.is_empty() && raw.name == "Sales"
+    let median = transform_series(source, [], "median", 3)
+    assert median.name == source.name && median.values == [4.0, 4.0, 4.0, 4.0]
+    assert source.values == [-1.0, 7.0, 8.0, 1.0]
+    assert transform_series(source, [], "mean", 3).values[0] == 3.75
+}
+
+test "statistics skip missing cells for location and regression" {
+    let source = Series {values:[4.0, -900.0, 2.0, 15.0], valid:[true,false,true,true]}
+    assert transform_series(source, [], "median", 3).values == [4.0, 4.0, 4.0, 4.0]
+    let mean = transform_series(source, [], "mean", 3)
+    assert mean.values == [7.0, 7.0, 7.0, 7.0] && mean.valid == [true,true,true,true]
+    let trend = transform_series(source, [2.0, 3.0, 0.0, 13.0], "regression", 3)
+    assert trend.valid == mean.valid
+    assert std.f64.abs(trend.values[1] - 5.0) < 1e-12
+}
+
+test "rolling means require uninterrupted windows, including after a gap" {
+    let source = Series {values:[2.0, 3.0, 4.0, -999.0, -2.0, 0.0, 8.0, 7.0],
+        valid:[true, true, true, false, true, true, true, true]}
+    let avg = transform_series(source, [], "rolling", 3)
+    assert avg.valid == [false,false,true,false,false,false,true,true]
+    assert avg.values[2] == 3.0 && avg.values[6] == 2.0 && avg.values[7] == 5.0
+    assert transform_series(source, [], "rolling", 1).valid == source.valid
+    assert !transform_series(source, [], "rolling", 9).valid.contains(true)
+    assert !transform_series(source, [], "rolling", 0).valid.contains(true)
+}
+
+test "change needs adjacent samples and cumulative resumes after a gap" {
+    let source = Series {values:[5.0, 2.0, 1000.0, 0.0, 4.0], valid:[true,true,false,true,true]}
+    let delta = transform_series(source, [], "change", 3)
+    assert delta.valid == [false,true,false,false,true]
+    assert delta.values[1] == -3.0 && delta.values[4] == 4.0
+    let total = transform_series(source, [], "cumulative", 3)
+    assert total.valid == source.valid && total.values == [5.0, 7.0, 0.0, 7.0, 11.0]
+}
+
+test "regression supports row indices, constant x, one point and repeated x" {
+    let source = Series {values:[-2.0, 1.0, 4.0]}
+    assert transform_series(source, [], "regression", 3).values == source.values
+    assert transform_series(source, [9.0,9.0,9.0], "regression", 3).values == [1.0,1.0,1.0]
+    let grouped = transform_series(source, [0.0, 1.0, 1.0], "regression", 3)
+    assert std.f64.abs(grouped.values[0] + 2.0) < 1e-12
+    assert std.f64.abs(grouped.values[1] - 2.5) < 1e-12
+    assert grouped.values[1] == grouped.values[2]
+    source.valid = [false, true, false]
+    assert transform_series(source, [], "regression", 3).values == [1.0, 1.0, 1.0]
+}
+
+test "scaled regression resolves tiny ranges and large offsets" {
+    let source = Series {values:[-1.0, 2.0, 5.0]}
+    let high = transform_series(source, [999999999999.5,999999999999.75,1e12], "regression", 3)
+    let low = transform_series(source, [1e-200,2e-200,3e-200], "regression", 3)
+    for i in 0..3 {
+        assert std.f64.abs(high.values[i] - source.values[i]) < 1e-12
+        assert std.f64.abs(low.values[i] - source.values[i]) < 1e-12
+    }
+}
+
+test "compensated totals retain small terms across cancellation" {
+    let s = Series {values:[1e12, 1e-8, -1e12, 1e12]}
+    let total = transform_series(s, [], "cumulative", 3)
+    assert std.f64.abs(total.values[2] - 1e-8) < 1e-20
+    let avg = transform_series(s, [], "rolling", 3)
+    for i in 2..4 { assert std.f64.abs(avg.values[i] - 1e-8 / 3.0) < 1e-20 }
+}
+
+test "transforms of empty and all missing data never fabricate observations" {
+    let source = Series {values:[9.0, 5.0], valid:[false, false]}
+    for stat in ["identity","mean","median","rolling","regression","cumulative","change"] {
+        assert transform_series(Series {}, [], stat, 2).values.is_empty()
+        assert transform_series(source, [], stat, 2).valid == source.valid
+    }
+    source.valid = [true]
+    assert !transform_series(source, [], "median", 3).valid.contains(true)
+    source.valid = []
+    assert !transform_series(source, [0.0], "regression", 3).valid.contains(true)
+    assert !transform_series(source, [], "unknown", 3).valid.contains(true)
+}
+
+test "log scales reject underflow and indistinguishable projected endpoints" {
+    let c = parse_json(r#"{"type":"layers","scale":"log","categories":["A","B","C"],"series":[{"name":"Y","values":[5e-324,1e-12,1]}],"layers":[{"mark":"line","y":"Y"}]}"#)
+    assert c.error.is_empty()
+    let tiny = render(c)
+    assert tiny.error.contains("rescal") && tiny.svg.is_empty()
+    c.series[0].values = [1e10,10000000000.000002,10000000000.000004]
+    let collapsed = render(c)
+    assert collapsed.error.contains("small") && collapsed.svg.is_empty()
+    c.series[0].values = [1e-290,1e-100,1.0]
+    let supported = render(c)
+    assert supported.error.is_empty()
+    assert supported.svg.contains("1e-290")
+}
+
+test "tiny signed square root ticks remain distinct or require rescaling" {
+    let c = parse_json(r#"{"type":"layers","scale":"sqrt","categories":["A","B","C"],"series":[{"name":"Y","values":[-1e-320,0,1e-320]}],"layers":[{"mark":"line","y":"Y"}]}"#)
+    assert c.error.is_empty()
+    let result = render(c)
+    if result.error.is_empty() {
+        assert result.svg.split(">0</text>").len() == 2
+        assert result.svg.contains("e-320</text>")
+    } else {
+        assert result.svg.is_empty() && result.error.contains("small")
+    }
+    c.series[0].values = [-1e-280,0.0,1e-280]
+    let supported = render(c)
+    assert supported.error.is_empty()
+    assert supported.svg.contains(">-1e-280</text>") && supported.svg.contains(">1e-280</text>")
+}

@@ -1,0 +1,95 @@
+namespace chartur
+
+/// Fluent owner of a chart. Each configuration step moves the same data
+/// forward. Reading the result via render, fit or html leaves the plot usable.
+pub struct Plot {
+    priv chart: Chart
+}
+
+/// Select the layer grammar. Explicit layers and recipe, if any, are kept.
+/// Choose a base with .recipe() or start with compose() to retain a chart type.
+pub fn plot(move chart: Chart) -> Plot {
+    chart.spec.kind = "layers"
+    Plot {chart:move chart}
+}
+
+pub fn Plot.layer(move p: Plot, move layer: Layer) -> Plot {
+    p.chart.spec.layers.push(move layer)
+    move p
+}
+
+pub fn Plot.line(move p: Plot, move y: str) -> Plot {
+    p.layer(Layer {mark:"line",y:move y})
+}
+
+pub fn Plot.point(move p: Plot, move y: str) -> Plot {
+    p.layer(Layer {mark:"point",y:move y})
+}
+
+pub fn Plot.bar(move p: Plot, move y: str) -> Plot {
+    p.layer(Layer {mark:"bar",y:move y})
+}
+
+pub fn Plot.area(move p: Plot, move y: str) -> Plot {
+    p.layer(Layer {mark:"area",y:move y})
+}
+
+pub fn Plot.band(move p: Plot, move lower: str, move upper: str) -> Plot {
+    p.layer(Layer {mark:"band",y:move lower,y2:move upper})
+}
+
+pub fn Plot.rule(move p: Plot, value: f64) -> Plot {
+    p.layer(Layer {mark:"rule",value:.Some(value)})
+}
+
+pub fn Plot.trend(move p: Plot, move y: str) -> Plot {
+    p.layer(Layer {mark:"line",y:move y,stat:"regression",dashed:true})
+}
+
+pub fn Plot.facet(move p: Plot, move names: Vec<str>) -> Plot {
+    p.chart.spec.facet = move names
+    move p
+}
+
+pub fn Plot.columns(move p: Plot, count: u64) -> Plot {
+    p.chart.spec.columns = count
+    move p
+}
+
+pub fn Plot.recipe(move p: Plot, move name: str) -> Plot {
+    p.chart.spec.recipe = move name
+    move p
+}
+
+pub fn Plot.scale(move p: Plot, move name: str) -> Plot {
+    p.chart.spec.scale = move name
+    move p
+}
+
+pub fn Plot.title(move p: Plot, move title: str) -> Plot {
+    p.chart.spec.title = move title
+    move p
+}
+
+pub fn Plot.theme(move p: Plot, move theme: str) -> Plot {
+    p.chart.spec.theme = move theme
+    move p
+}
+
+/// Return the owned chart for further editing. The same grammar checks apply
+/// at render time as for a Chart assembled directly.
+pub fn Plot.build(move p: Plot) -> Chart {
+    move p.chart
+}
+
+pub fn Plot.render(p: Plot) -> Output {
+    render(p.chart)
+}
+
+pub fn Plot.fit(p: Plot) -> Plan {
+    fit(p.chart)
+}
+
+pub fn Plot.html(p: Plot) -> Page {
+    render_page(p.chart)
+}

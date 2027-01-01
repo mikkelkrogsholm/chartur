@@ -1,0 +1,38 @@
+namespace chartur
+
+// Use a complete existing chart as the base of a composition. The caller
+// retains its original data and can render either version independently.
+pub fn compose(chart: Chart, layers: Vec<Layer>) -> Chart {
+    let c = chart.clone()
+    if c.spec.kind != "layers" {
+        c.spec.recipe = c.spec.kind.clone()
+        c.spec.kind = "layers"
+    }
+    for layer in layers { c.spec.layers.push(layer.clone()) }
+    c
+}
+
+fn horizontal_recipe(k: str) -> bool {
+    k == "dot" || k == "horizontal" || k == "dumbbell"
+}
+
+fn recipe_geometry(k: str) -> str {
+    if k == "bar" || k == "horizontal" || k == "stacked" { return "bar" }
+    if k == "scatter" || k == "dot" || k == "dumbbell" { return "point" }
+    if k == "area" { return "area" }
+    "line"
+}
+
+// Keep specialized position adjustments (stacks, links, paired ribbons)
+// on the same renderer as the simple API. Additional layers share its axes.
+fn expand_recipe(c: Chart) -> Chart {
+    let result = c.clone()
+    result.spec.layers = []
+    let mark = recipe_geometry(c.spec.recipe)
+    for i in 0..c.series.len() {
+        let dashed = mark == "line" && c.spec.theme == "ink" && i > 0
+        result.spec.layers.push(Layer {mark:mark.clone(),y:c.series[i].name.clone(),dashed:dashed})
+    }
+    for layer in c.spec.layers { result.spec.layers.push(layer.clone()) }
+    result
+}

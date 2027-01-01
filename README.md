@@ -1,12 +1,68 @@
 # Chartur
 
-**Editorial charts from Blood.** A native library, a command line tool and an offline editor share one renderer. Give it data and a headline. Get a vector graphic and a report that tells you what fit.
+**A Grammar of Graphics in Blood.** Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
-[Open Studio](Chartur.html) · [Blood API](docs/blood.md) · [Web API](docs/web.md) · [CLI cookbook](docs/cookbook.md) · [JSON Schema](chartur.schema.json) · [Measurements](docs/results.md)
+[Studio](Chartur.html) · [Grammar editor](Grammar.html) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [Verification](docs/verification-02.md)
+
+![Return rate against queue length at two shifts. The morning trend is steeper. Circle area represents visitors.](docs/queues.svg)
+
+[Data](examples/grammar/queues.csv) · [Layer settings](examples/grammar/queues.json) · [Complete editable chart](examples/grammar/venues.json) · [SVG](docs/queues.svg)
+
+One table contains interleaved morning and evening observations. The `facetBy` column splits rows before computing either regression. Both panels share the axes and marker area scale. A venue with 1,200 visitors has four times the circle area of one with 300.
+
+```sh
+build/chartur render examples/grammar/queues.csv --spec examples/grammar/queues.json -o queues.svg
+build/chartur inspect examples/grammar/queues.csv --spec examples/grammar/queues.json
+```
+
+Try [One class, two exams](Reversal.html). Add a fitted line, then split the same data by exam. Both groups slope upward even though the combined line slopes downward. Download any step as JSON and open it in Grammar. The [source CSV](examples/grammar/reversal.csv) is synthetic.
+
+## Compose a chart
+
+```blood
+let data = chartur.parse_csv("Day,Orders\nMon,12\nTue,18\nWed,14\nThu,24", chartur.Spec {})
+let result = chartur.plot(data)
+    .title("Daily orders")
+    .line("Orders")
+    .point("Orders")
+    .trend("Orders")
+    .render()
+```
+
+The same layers can be declared in JSON.
+
+```json
+{
+  "type": "layers",
+  "title": "Daily orders",
+  "categories": ["Mon","Tue","Wed","Thu"],
+  "series": [{"name": "Orders", "values": [12,18,14,24]}],
+  "layers": [
+    {"mark": "line", "y": "Orders"},
+    {"mark": "point", "y": "Orders"},
+    {"mark": "line", "y": "Orders", "stat": "regression", "dashed": true}
+  ]
+}
+```
+
+| Part | Options |
+| --- | --- |
+| Marks in paint order | Line, point, bar, area, band and rule |
+| Encodings | Category or numeric x, named y and y2, point area, fixed color and dash |
+| [Statistics](docs/stats.md) | Identity, mean, median, trailing window, cumulative sum, change, least-squares fit |
+| Value scales | Linear, logarithmic and signed square root |
+| Small multiples | Up to twelve panels in one to four columns |
+| Recipes | All ten classic types can form the base of a composition |
+
+Open **Chartur.html** locally. Select **Grammar** to explore [eight layered examples](web/grammar-examples.json). Select **Edit as layers** on a Studio chart to copy its data and chart type to Grammar. A reference line becomes a rule. Notes, row highlights and compact mode stay in Studio. Switch back to Studio to recover the original. Export JSON to keep changes after closing the file.
+
+Use the [layer schema](grammar.schema.json) for compositions and the [classic schema](chartur.schema.json) for simple charts. [Input guide](docs/grammar-input.md) · [Fluent builder](docs/builder.md) · [CLI cookbook](docs/cookbook.md)
+
+## Classic charts
 
 ![Illustrative hourly cycle counts on a bridge. Weekdays lead at rush hour. Weekends lead around noon.](docs/bridge.svg)
 
-[Editable example](examples/bridge.json) · [SVG](docs/bridge.svg) · [All 12 examples](web/examples.json)
+[Editable example](examples/bridge.json) · [SVG](docs/bridge.svg) · [12 classic examples](web/examples.json)
 
 The shaded area changes hands **between** observations. Chartur solves each crossing along the two straight segments. Remove a reading and the ribbon stops there. The engine never draws a line through a missing value.
 
@@ -74,6 +130,13 @@ node node_modules/playwright-core/cli.js install chromium firefox webkit
 ./verify.sh
 ```
 
-See the [test design](docs/benchmark.md) and [controlled comparison with Observable Plot and Vega-Lite](docs/comparison.md). Browser font substitution can change text metrics. The renderer estimates glyph widths, and very dense charts may omit labels or shorten names. Inspect warnings before publishing. Line categories use row order even when labels look like dates. Use scatter for irregular numeric spacing.
+See the [0.2 measurements](docs/verification-02.md), [classic test design](docs/benchmark.md) and [0.1 comparison with Observable Plot and Vega-Lite](docs/comparison.md). Browser font substitution can change text metrics. The renderer estimates glyph widths, and very dense charts may omit labels or shorten names. Inspect warnings before publishing. Line categories use row order even when labels look like dates. Use scatter for irregular numeric spacing.
 
-Input limits are 4 MiB, 10,000 rows, eight series, eight notes and absolute values up to 10¹². Canvas dimensions range from 320 × 320 to 2400 × 1600. The browser host caps encoded output at 32 MiB. All gallery datasets are illustrative.
+Input limits are 4 MiB, 10,000 rows, eight series, up to eight layers or eight classic notes, and absolute values up to 10¹². Canvas dimensions range from 320 × 320 to 2400 × 1600. The browser host caps encoded output at 32 MiB. All gallery datasets are illustrative.
+
+
+## Scope of 0.2
+
+Coordinates are Cartesian. Within a panel, lines follow input order and categorical axes use local row positions. Use numeric x values to compare irregular sampling or different row sets. Shared values and scales do not reorder the data. A band requires a lower and upper series in the correct order. Log scales require positive values and do not support zero-based bars or areas. A horizontal recipe accepts point and rule overlays. The layer limit includes the base series of a recipe.
+
+Custom layer colors are checked against the canvas background. Overlapping fills, marks and color-vision differences still need visual review. The inspector reports missing rows, compacted labels and other layout compromises. A successful render does not imply a statistically meaningful model.

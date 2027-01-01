@@ -1,0 +1,61 @@
+namespace chartur
+
+// Axis limits and tick values stay in data units. The projection is the
+// last step, shared by every geometry, including the zero baseline.
+fn project_value(scale: str, v: f64) -> f64 {
+    if scale == "sqrt" {
+        if v < 0.0 { return -std.f64.sqrt(-v) }
+        return std.f64.sqrt(v)
+    }
+    if scale == "log" { return std.f64.log10(v) }
+    v
+}
+
+fn unproject(scale: str, v: f64) -> f64 {
+    if scale == "sqrt" { return v*std.f64.abs(v) }
+    if scale == "log" { return std.f64.pow(10.0,v) }
+    v
+}
+
+fn grammar_axis(scale: str, low: f64, high: f64, intervals: u64, zero: bool) -> Axis {
+    if scale == "linear" { return axis_of(low,high,intervals,zero) }
+    let a = project_value(scale,low)
+    let b = project_value(scale,high)
+    let axis = axis_of(a,b,intervals,zero)
+    if scale == "log" && b-a >= 1.0 {
+        // Keep powers of ten exact, skipping decades on large ranges.
+        axis.lo = std.f64.floor(a)
+        axis.hi = std.f64.ceil(b)
+        let step = std.f64.ceil((axis.hi-axis.lo)/intervals.to_f64())
+        axis.ticks = []
+        let at = axis.lo
+        while at <= axis.hi {
+            axis.ticks.push(at)
+            at += step
+        }
+    }
+    if scale == "log" && a == b {
+        axis.lo = a-1.0
+        axis.hi = b+1.0
+        axis.ticks = [a-1.0,a,a+1.0]
+    }
+    axis.lo = std.f64.min(low,unproject(scale,axis.lo))
+    axis.hi = std.f64.max(high,unproject(scale,axis.hi))
+    let step = axis.hi-axis.lo
+    for i in 0..axis.ticks.len() {
+        let v = unproject(scale,axis.ticks[i])
+        if i > 0 { step = std.f64.min(step,v-axis.ticks[i-1]) }
+        axis.ticks[i] = v
+    }
+    axis.step = step
+    axis
+}
+
+fn tick_text(s: Spec, axis: Axis, v: f64) -> str {
+    if s.scale == "linear" { return axis_label(s,v,axis.step) }
+    let amount = if v == 0.0 { 0.0 } else {
+        let d = std.f64.pow(10.0,std.f64.floor(std.f64.log10(std.f64.abs(v)))-5.0)
+        if d > 0.0 && axis.step > d*2.0 { std.f64.round(v/d)*d } else { v }
+    }
+    axis_label(s,amount,std.f64.min(axis.step,std.f64.abs(amount)*0.00001))
+}

@@ -6,6 +6,10 @@ cd -- "$(dirname -- "$0")"
 node tests/cookbook.cjs
 node tests/compact.cjs
 node tests/schema.cjs
+node tests/grammar-schema.cjs
+node tests/recipes.cjs
+node tests/grammar.cjs
+node tests/grammar.cjs --capacity
 node tests/bench-numbers.cjs
 node tests/bench-controls.cjs
 node tests/bench.cjs
@@ -17,3 +21,9 @@ node tests/bench-text.cjs
 node tests/page.cjs
 node tests/studio.cjs --screenshots
 node tests/module.cjs
+node tests/grammar-studio.cjs --screenshots
+node tests/embedded.cjs
+node tests/reversal.cjs
+if [ -n "${CHARTUR_PREVIOUS_WASM:-}" ]; then
+    node tests/compatibility.cjs "$CHARTUR_PREVIOUS_WASM"
+fi

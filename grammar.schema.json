@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:chartur:grammar:0.2.0",
+  "title": "Chartur Grammar of Graphics",
+  "description": "Complete layered chart. The input limit is 4 MiB. All row arrays must have equal length. Series names must be distinct. Chartur checks channel bindings and transformed domains at runtime.",
+  "type": "object",
+  "$ref": "#/$defs/settings",
+  "unevaluatedProperties": false,
+  "required": ["series"],
+  "properties": {
+    "categories": {
+      "description": "One label per row in display order. Optional with xs, which then supplies the labels.",
+      "type": "array", "minItems": 1, "maxItems": 10000,
+      "items": { "$ref": "#/$defs/name" }
+    },
+    "xs": {
+      "description": "Numeric horizontal coordinates, shared by every layer. Bars require a categorical axis.",
+      "type": "array", "minItems": 1, "maxItems": 10000,
+      "items": { "$ref": "#/$defs/number" }
+    },
+    "series": {
+      "description": "Up to eight named data columns. At least one value across the chart must be numeric.",
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": { "$ref": "#/$defs/series" },
+      "contains": {
+        "type": "object",
+        "properties": { "values": { "type": "array", "contains": { "type": "number" } } }
+      }
+    }
+  },
+  "anyOf": [
+    { "required": ["categories"], "properties": { "categories": { "type": "array" } } },
+    { "required": ["xs"], "properties": { "xs": { "type": "array" } } }
+  ],
+  "allOf": [
+    {
+      "if": { "required": ["xs"], "properties": { "xs": { "type": "array" } } },
+      "then": {
+        "properties": {
+          "recipe": { "const": "scatter" },
+          "layers": { "$ref": "#/$defs/noBars" }
+        }
+      }
+    },
+    {
+      "if": { "required": ["recipe"], "properties": { "recipe": { "const": "scatter" } } },
+      "then": { "required": ["xs"], "properties": { "xs": { "type": "array" } } }
+    },
+    {
+      "if": { "required": ["recipe"], "properties": { "recipe": { "enum": ["difference", "dumbbell"] } } },
+      "then": { "properties": { "series": { "type": "array", "minItems": 2, "maxItems": 2 } } }
+    }
+  ],
+  "examples": [
+    {
+      "type": "layers", "recipe": "horizontal", "title": "Orders by store",
+      "categories": ["Central", "South", "North"],
+      "series": [{ "name": "Orders", "values": [124, 92, 63] }],
+      "layers": [{ "mark": "rule", "value": 100, "label": "Target", "dashed": true }]
+    },
+    {
+      "type": "layers", "title": "Weekly output",
+      "categories": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+      "series": [{ "name": "Units", "values": [24, 16, 29, 22, 38] }],
+      "layers": [
+        { "mark": "bar", "y": "Units" },
+        { "mark": "line", "y": "Units", "stat": "rolling", "window": 3, "label": "Three-day average" },
+        { "mark": "rule", "value": 20, "dashed": true, "label": "Target" }
+      ]
+    },
+    {
+      "type": "layers", "title": "Station readings", "facet": ["North", "North", "North", "South", "South", "South"],
+      "xs": [1, 3, 5, 1, 3, 5],
+      "series": [
+        { "name": "Low", "values": [3, 4, 6, 8, 9, 6] },
+        { "name": "High", "values": [6, 9, 8, 12, 14, 8] },
+        { "name": "Reading", "values": [4, 7, 7, 9, 10, 7] }
+      ],
+      "layers": [
+        { "mark": "band", "y": "Low", "y2": "High", "label": "Range" },
+        { "mark": "point", "y": "Reading" },
+        { "mark": "line", "y": "Reading", "stat": "regression", "label": "Linear fit", "dashed": true }
+      ]
+    }
+  ],
+  "$defs": {
+    "csvOptions": {
+      "title": "Layer settings for a separate CSV input",
+      "type": "object",
+      "$ref": "#/$defs/settings",
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "if": { "required": ["facetBy"], "properties": { "facetBy": { "type": "string" } } },
+          "then": { "properties": { "facet": false } }
+        },
+        {
+          "if": { "required": ["numericX"], "properties": { "numericX": { "const": true } } },
+          "then": { "properties": { "recipe": { "const": "scatter" }, "layers": { "$ref": "#/$defs/noBars" } } }
+        }
+      ],
+      "properties": {
+        "facetBy": { "$ref": "#/$defs/name", "description": "Column of panel labels. Mutually exclusive with facet." },
+        "numericX": { "type": "boolean", "default": false, "description": "Read the x column as numeric coordinates." },
+        "x": { "type": "string", "default": "", "description": "CSV x column. Empty selects the first non-facet column." },
+        "y": { "type": "string", "default": "", "description": "Comma-separated column names to expose to layers. Empty selects all columns except x and facetBy." }
+      }
+    },
+    "number": { "type": "number", "minimum": -1000000000000, "maximum": 1000000000000 },
+    "text": {
+      "type": "string",
+      "description": "Text suitable for an XML 1.0 SVG.",
+      "not": { "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\ud800-\\udfff\\ufffe\\uffff]" }
+    },
+    "name": { "$ref": "#/$defs/text", "type": "string", "minLength": 1, "pattern": "[^ \\t\\n\\r]" },
+    "affix": { "$ref": "#/$defs/text", "type": "string", "maxLength": 64, "description": "At most 64 UTF-8 bytes." },
+    "series": {
+      "type": "object", "additionalProperties": false, "required": ["name", "values"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "values": {
+          "description": "A number or null per row. Null denotes a missing observation.",
+          "type": "array", "minItems": 1, "maxItems": 10000,
+          "items": { "anyOf": [{ "$ref": "#/$defs/number" }, { "type": "null" }] }
+        }
+      }
+    },
+    "layer": {
+      "type": "object", "additionalProperties": false, "required": ["mark"],
+      "properties": {
+        "mark": { "enum": ["line", "point", "area", "bar", "band", "rule"] },
+        "y": { "$ref": "#/$defs/name", "description": "Series name, required for every mark except rule." },
+        "y2": { "$ref": "#/$defs/name", "description": "Second series name for a band." },
+        "size": { "$ref": "#/$defs/name", "description": "Series mapped to marker area on a shared scale. All sized point layers bind the same series." },
+        "value": { "$ref": "#/$defs/number", "description": "Fixed horizontal rule value." },
+        "label": { "$ref": "#/$defs/text", "description": "Layer name used in place of the generated label." },
+        "color": { "type": "string", "pattern": "^#[a-fA-F0-9]{6}$", "description": "Optional #RRGGBB override." },
+        "dashed": { "type": "boolean", "default": false, "description": "Dashed line or rule." },
+        "stat": {
+          "enum": ["identity", "mean", "median", "regression", "rolling", "change", "cumulative"],
+          "default": "identity", "description": "Applied separately within each facet, including both channels of a band."
+        },
+        "window": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "Window length for rolling statistics. Defaults to three rows." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mark": { "not": { "const": "point" } } } },
+          "then": { "properties": { "size": false } }
+        },
+        {
+          "if": { "properties": { "mark": { "const": "rule" } } },
+          "then": {
+            "required": ["value"],
+            "properties": { "value": { "$ref": "#/$defs/number" }, "y": false, "stat": { "const": "identity" } }
+          },
+          "else": { "required": ["y"], "properties": { "y": { "$ref": "#/$defs/name" }, "value": false } }
+        },
+        {
+          "if": { "properties": { "mark": { "const": "band" } } },
+          "then": { "required": ["y2"], "properties": { "y2": { "$ref": "#/$defs/name" } } },
+          "else": { "properties": { "y2": false } }
+        },
+        {
+          "if": { "properties": { "mark": { "not": { "enum": ["line", "rule"] } } } },
+          "then": { "properties": { "dashed": { "const": false } } }
+        },
+        {
+          "if": { "required": ["window"], "properties": { "window": { "type": "integer" } } },
+          "then": { "required": ["stat"], "properties": { "stat": { "const": "rolling" } } }
+        }
+      ]
+    },
+    "noBars": {
+      "type": "array",
+      "items": { "type": "object", "properties": { "mark": { "not": { "const": "bar" } } } }
+    },
+    "settings": {
+      "type": "object", "required": ["type"],
+      "allOf": [
+        {
+          "if": { "required": ["recipe"], "properties": { "recipe": { "type": "string" } } },
+          "else": { "required": ["layers"], "properties": { "layers": { "type": "array", "minItems": 1 } } }
+        },
+        {
+          "if": { "required": ["recipe"], "properties": { "recipe": { "enum": ["horizontal", "dot", "dumbbell"] } } },
+          "then": {
+            "properties": {
+              "layers": {
+                "type": "array",
+                "items": { "type": "object", "properties": { "mark": { "enum": ["point", "rule"] } } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "required": ["recipe"], "properties": { "recipe": { "const": "scatter" } } },
+          "then": { "properties": { "layers": { "$ref": "#/$defs/noBars" } } }
+        }
+      ],
+      "properties": {
+        "type": { "const": "layers" },
+        "recipe": {
+          "description": "Optional base chart for every panel. With a recipe the combined number of series and explicit layers cannot exceed eight.",
+          "enum": ["line", "bar", "area", "stacked", "horizontal", "dot", "scatter", "slope", "difference", "dumbbell"]
+        },
+        "layers": {
+          "description": "Painted in array order. Later layers appear over earlier ones.",
+          "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/layer" }
+        },
+        "facet": {
+          "description": "One panel name per data row. Up to 12 distinct panels in order of first appearance.",
+          "type": "array", "minItems": 1, "maxItems": 10000,
+          "items": { "$ref": "#/$defs/name" }
+        },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4, "default": 2 },
+        "scale": {
+          "enum": ["linear", "sqrt", "log"], "default": "linear",
+          "description": "Shared value scale. Square root preserves signs. Log requires positive transformed values."
+        },
+        "theme": { "enum": ["paper", "night", "nordic", "ink", "bold"], "default": "paper" },
+        "title": { "$ref": "#/$defs/text" },
+        "subtitle": { "$ref": "#/$defs/text" },
+        "source": { "$ref": "#/$defs/text" },
+        "note": { "$ref": "#/$defs/text" },
+        "prefix": { "$ref": "#/$defs/affix" },
+        "unit": { "$ref": "#/$defs/affix" },
+        "locale": { "enum": ["en", "da"], "default": "en" },
+        "width": { "type": "integer", "minimum": 320, "maximum": 2400, "default": 960 },
+        "height": { "type": "integer", "minimum": 320, "maximum": 1600, "default": 560 },
+        "zero": { "type": "boolean", "default": false, "description": "Include zero on the value scale." },
+        "labels": { "type": "boolean", "default": true, "description": "Show the layer legend." },
+        "xLabel": { "$ref": "#/$defs/text" },
+        "yLabel": { "$ref": "#/$defs/text" },
+        "compact": { "const": false },
+        "highlight": { "const": -1 },
+        "referenceLabel": { "const": "" },
+        "annotations": { "type": "array", "maxItems": 0 }
+      },
+      "if": { "required": ["scale"], "properties": { "scale": { "const": "log" } } },
+      "then": {
+        "properties": {
+          "zero": { "const": false },
+          "recipe": { "not": { "enum": ["bar", "area", "horizontal", "stacked"] } },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mark": { "not": { "enum": ["area", "bar"] } },
+                "value": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

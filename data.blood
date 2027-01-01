@@ -136,8 +136,16 @@ priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
         if h.is_empty() { fail ChartError { message: "CSV column names cannot be empty" } }
         if !used.insert(h.clone()) { fail ChartError { message: "Duplicate CSV column '$h'" } }
     }
-    let x = if spec.x.is_empty() { 0u64 } else { column(headers, spec.x.trim())? }
-    let columns = selected_columns(headers, x, spec.y)?
+    if !spec.facet_by.is_empty() && !spec.facet.is_empty() {
+        fail ChartError {message:"Choose either facetBy or facet."}
+    }
+    let f = if spec.facet_by.is_empty() { headers.len() } else { column(headers,spec.facet_by.trim())? }
+    let x = if spec.x.is_empty() { if f == 0 { 1u64 } else { 0u64 } } else { column(headers,spec.x.trim())? }
+    if x == f { fail ChartError {message:"Choose distinct x and facet columns."} }
+    let columns = if spec.y.is_empty() {
+        [i for i in 0..headers.len() if i != x && i != f]
+    } else { selected_columns(headers, x, spec.y)? }
+    if columns.contains(f) { fail ChartError {message:"The facet column cannot also be a y column."} }
     if columns.is_empty() || columns.len() > 8 {
         fail ChartError { message: "Select between 1 and 8 CSV series" }
     }
@@ -155,7 +163,8 @@ priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
             fail ChartError { message: "Missing x value in CSV row $row" }
         }
         chart.categories.push(cells[x].clone())
-        if spec.kind == "scatter" {
+        if f < headers.len() { chart.spec.facet.push(cells[f].trim()) }
+        if spec.kind == "scatter" || spec.recipe == "scatter" || spec.numeric_x {
             chart.xs.push(csv_number(cells[x].trim(), headers[x], row, sep)?)
         }
         for j in 0..columns.len() {
@@ -168,7 +177,7 @@ priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
         }
     }
     if chart.categories.is_empty() { fail ChartError { message: "CSV needs at least one data row" } }
-    check_annotations(chart)?
+    check_bindings(chart)?
     chart
 }
 
@@ -229,7 +238,74 @@ priv fn json_annotations(items: std.json.DocNode) -> Vec<Annotation> fails { Cha
     annotations
 }
 
-priv fn check_annotations(chart: Chart) fails { ChartError } {
+priv fn json_layers(items: std.json.DocNode) -> Vec<Layer> fails { ChartError } {
+    if !items.is_array() || items.len() > 8 {
+        fail ChartError { message: "'layers' must be an array of up to 8 objects" }
+    }
+    let layers: Vec<Layer> = []
+    let it = items.elems()
+    while it.next(items) is .Some(item) {
+        let index = layers.len()
+        if !item.is_object() {
+            fail ChartError { message: "Expected an object at layers[$index]" }
+        }
+        let layer = Layer { mark: "" }
+        let seen = Set.new<str>()
+        let fields = item.fields()
+        while fields.next(item) is .Some(field) {
+            let key = field.key_str()
+            if !seen.insert(key.clone()) {
+                fail ChartError { message: "Duplicate field '$key' at layers[$index]" }
+            }
+            let value = field.value
+            match key {
+                "mark" => layer.mark = json_text(value, key)?,
+                "y" => layer.y = json_text(value, key)?,
+                "size" => layer.size = json_text(value, key)?,
+                "y2" => layer.y2 = json_text(value, key)?,
+                "stat" => layer.stat = json_text(value, key)?,
+                "window" => layer.window = json_size(value, key)?,
+                "color" => layer.color = json_text(value, key)?,
+                "value" => layer.value = .Some(json_number(value, key, index + 1)?),
+                "label" => layer.label = json_text(value, key)?,
+                "dashed" => layer.dashed = json_bool(value, key)?,
+                _ => fail ChartError { message: "Unknown field '$key' at layers[$index]" },
+            }
+        }
+        if !seen.contains("mark") { fail ChartError { message: "Missing 'mark' at layers[$index]" } }
+        if seen.contains("window") && layer.stat != "rolling" {
+            fail ChartError { message: "Only rolling statistics take a window at layers[$index]" }
+        }
+        if seen.contains("color") && layer.color.is_empty() {
+            fail ChartError { message: "Expected #RRGGBB at layers[$index].color" }
+        }
+        if seen.contains("size") && layer.size.trim().is_empty() {
+            fail ChartError { message: "Empty size series name at layers[$index]" }
+        }
+        if seen.contains("y") && layer.y.trim().is_empty() || seen.contains("y2") && layer.y2.trim().is_empty() {
+            fail ChartError { message: "Empty series name at layers[$index]" }
+        }
+        layers.push(move layer)
+    }
+    layers
+}
+
+priv fn json_facet(items: std.json.DocNode) -> Vec<str> fails { ChartError } {
+    if !items.is_array() || items.len() == 0 || items.len() > 10000 {
+        fail ChartError { message: "'facet' must be an array with 1 to 10000 entries" }
+    }
+    let labels: Vec<str> = []
+    let it = items.elems()
+    while it.next(items) is .Some(value) {
+        let label = json_text(value, "facet")?
+        labels.push(move label)
+    }
+    labels
+}
+
+priv fn check_bindings(chart: Chart) fails { ChartError } {
+    let problem = grammar_input_error(chart)
+    if !problem.is_empty() { fail ChartError { message: problem } }
     for a in chart.spec.annotations {
         if a.row >= chart.categories.len() || a.series >= chart.series.len() {
             fail ChartError { message: "Annotation row ${a.row}, series ${a.series} is outside the data (indices start at 0)" }
@@ -248,6 +324,11 @@ priv fn json_spec(root: std.json.DocNode, csv: bool) -> Spec fails { ChartError 
         if !seen.insert(key.clone()) { fail ChartError { message: "Duplicate JSON field '$key'" } }
         match key {
             "type" => spec.kind = json_text(value, key)?,
+            "recipe" => spec.recipe = json_text(value, key)?,
+            "layers" => spec.layers = json_layers(value)?,
+            "facet" => spec.facet = json_facet(value)?,
+            "columns" => spec.columns = json_size(value, key)?,
+            "scale" => spec.scale = json_text(value, key)?,
             "theme" => spec.theme = json_text(value, key)?,
             "title" => spec.title = json_text(value, key)?,
             "subtitle" => spec.subtitle = json_text(value, key)?,
@@ -273,11 +354,23 @@ priv fn json_spec(root: std.json.DocNode, csv: bool) -> Spec fails { ChartError 
                 }
                 spec.highlight = n.to_i32()
             },
+            "facetBy" if csv => spec.facet_by = json_text(value,key)?,
+            "numericX" if csv => spec.numeric_x = json_bool(value,key)?,
             "x" if csv => spec.x = json_text(value, key)?,
             "y" if csv => spec.y = json_text(value, key)?,
             "categories" | "series" | "xs" if !csv => (),
             _ => fail ChartError { message: "Unknown chart field '$key'" },
         }
+    }
+    if seen.contains("facetBy") && spec.facet_by.trim().is_empty() {
+        fail ChartError {message:"facetBy needs a column name."}
+    }
+    if seen.contains("recipe") && spec.recipe.is_empty() {
+        fail ChartError { message: "Empty recipe name." }
+    }
+    if spec.kind != "layers" && (seen.contains("numericX") || seen.contains("facetBy") || seen.contains("recipe") || seen.contains("layers") || seen.contains("facet") ||
+        seen.contains("columns") || seen.contains("scale")) {
+        fail ChartError { message: "Use type 'layers' with recipe, layers, facet, columns or scale." }
     }
     spec
 }
@@ -317,7 +410,7 @@ priv fn json_series(item: std.json.DocNode, rows: u64) -> Series fails { ChartEr
 
 priv fn json_data(root: std.json.DocNode, move spec: Spec) -> Chart fails { ChartError } {
     let chart = Chart { spec }
-    if chart.spec.kind == "scatter" {
+    if chart.spec.kind == "scatter" || (chart.spec.kind == "layers" && root.get("xs").is_some()) {
         let xs = json_array(root, "xs", 10000)?
         let it = xs.elems()
         while it.next(xs) is .Some(v) {
@@ -325,9 +418,9 @@ priv fn json_data(root: std.json.DocNode, move spec: Spec) -> Chart fails { Char
             chart.xs.push(n)
         }
     } else if root.get("xs").is_some() {
-        fail ChartError { message: "'xs' is only used by scatter charts" }
+        fail ChartError { message: "'xs' requires type 'scatter' or 'layers'" }
     }
-    if chart.spec.kind == "scatter" && root.get("categories").is_none() {
+    if !chart.xs.is_empty() && root.get("categories").is_none() {
         for x in chart.xs {
             let label = ""
             std.text.push_f64_shortest_compact(mut label, x)
@@ -351,7 +444,7 @@ priv fn json_data(root: std.json.DocNode, move spec: Spec) -> Chart fails { Char
         let item = json_series(v, chart.categories.len())?
         chart.series.push(move item)
     }
-    check_annotations(chart)?
+    check_bindings(chart)?
     chart
 }
 
@@ -377,4 +470,117 @@ pub fn parse_request(options: str, csv: str) -> Chart {
 /// Read a complete chart. Check Chart.error before using the data.
 pub fn parse_json(input: str) -> Chart {
     parse_request(input, "")
+}
+
+// Validate identifiers and visual channels for both the JSON and typed APIs.
+// The scale domain is checked separately after the statistical transforms.
+priv fn layer_color(color: str) -> bool {
+    if color.len() != 7 || color.byte(0) != '#' { return false }
+    for i in 1..7 {
+        let c = color.byte(i)
+        if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'F' || c >= 'a' && c <= 'f') { return false }
+    }
+    true
+}
+
+fn grammar_input_error(chart: Chart) -> str {
+    let spec = chart.spec
+    if spec.kind != "layers" {
+        if spec.numeric_x || !spec.facet_by.is_empty() || !spec.recipe.is_empty() || !spec.layers.is_empty() || !spec.facet.is_empty() || spec.columns != 2 || spec.scale != "linear" {
+            return "Use type 'layers' with recipe, layers, facet, columns or scale."
+        }
+        return ""
+    }
+    let recipe = spec.recipe
+    if recipe.is_empty() {
+        if spec.layers.is_empty() || spec.layers.len() > 8 { return "Provide 1 to 8 layers." }
+    } else {
+        if recipe == "layers" || !has_type(recipe) { return "Unknown recipe '$recipe'." }
+        if chart.series.len() + spec.layers.len() > 8 { return "Use at most 8 series and overlays combined." }
+        if recipe == "scatter" {
+            if chart.xs.is_empty() { return "Scatter recipe requires numeric xs." }
+        } else if !chart.xs.is_empty() { return "Only the scatter recipe accepts numeric xs." }
+        if (recipe == "difference" || recipe == "dumbbell") && chart.series.len() != 2 {
+            return "The '$recipe' recipe requires exactly two series."
+        }
+        if spec.scale == "log" && (recipe == "bar" || recipe == "stacked" ||
+            recipe == "horizontal" || recipe == "area") {
+            return "A log scale cannot include the zero baseline of '$recipe'."
+        }
+    }
+    if spec.columns < 1 || spec.columns > 4 { return "Use 1 to 4 facet columns." }
+    if spec.scale != "linear" && spec.scale != "log" && spec.scale != "sqrt" {
+        return "Use scale 'linear', 'sqrt' or 'log'."
+    }
+    if spec.zero && spec.scale == "log" { return "A log scale cannot include zero." }
+    if spec.compact || spec.highlight != -1 || !spec.annotations.is_empty() ||
+        spec.reference.is_some() || !spec.reference_label.is_empty() {
+        return "Layers do not support compact, highlight, annotations or reference. Use a rule layer for a reference."
+    }
+    if !chart.xs.is_empty() && chart.xs.len() != chart.categories.len() { return "Provide one x value per row." }
+    if !spec.facet.is_empty() {
+        if spec.facet.len() != chart.categories.len() { return "Provide one facet name per row." }
+        let groups = Set.new<str>()
+        let count = 0u64
+        for name in spec.facet {
+            if name.trim().is_empty() || !safe_text(name) { return "Invalid facet name." }
+            if groups.insert(name.clone()) { count += 1 }
+            if count > 12 { return "Use up to 12 distinct facet names." }
+        }
+    }
+    let names = Set.new<str>()
+    for series in chart.series {
+        if series.name.trim().is_empty() || !safe_text(series.name) { return "Invalid series name." }
+        if !names.insert(series.name.clone()) { return "Duplicate series name '${series.name}'." }
+    }
+    let size_layer = spec.layers.len()
+    for i in 0..spec.layers.len() {
+        let layer = spec.layers[i]
+        let mark = layer.mark
+        if (recipe == "horizontal" || recipe == "dot" || recipe == "dumbbell") &&
+            mark != "point" && mark != "rule" {
+            return "The '$recipe' recipe accepts only point and rule overlays."
+        }
+        if mark != "line" && mark != "point" && mark != "area" && mark != "bar" && mark != "band" && mark != "rule" {
+            return "Unknown mark '$mark' at layers[$i]."
+        }
+        if !layer.size.is_empty() {
+            if mark != "point" { return "Only point layers take size at layers[$i]." }
+            if !names.contains(layer.size) { return "Unknown size series '${layer.size}' at layers[$i]." }
+            if size_layer < i && layer.size != spec.layers[size_layer].size {
+                return "All sized point layers must use the same size series."
+            }
+            size_layer = i
+        }
+        if !layer.color.is_empty() && !layer_color(layer.color) { return "Expected #RRGGBB at layers[$i].color." }
+        if !safe_text(layer.label) { return "Invalid label at layers[$i]." }
+        if layer.dashed && mark != "line" && mark != "rule" { return "Only line and rule layers can be dashed at layers[$i]." }
+        if mark == "rule" {
+            let .Some(value) = layer.value else { return "Missing value at layers[$i]." }
+            if !value.is_finite() || std.f64.abs(value) > 1e12 { return "Invalid rule value at layers[$i]." }
+            if spec.scale == "log" && value <= 0.0 { return "Log scale requires positive rule values at layers[$i]." }
+            if !layer.y.is_empty() || !layer.y2.is_empty() || layer.stat != "identity" || layer.window != 3 {
+                return "A rule takes a fixed value, without data channels or a statistic at layers[$i]."
+            }
+            continue
+        }
+        if layer.value.is_some() { return "Only rule layers take a value at layers[$i]." }
+        if mark == "bar" && !chart.xs.is_empty() { return "Bar layers require categories without numeric xs." }
+        if (mark == "area" || mark == "bar") && spec.scale == "log" {
+            return "A log scale cannot include the zero baseline of '$mark' at layers[$i]."
+        }
+        if !names.contains(layer.y) { return "Expected a series name at layers[$i].y, received '${layer.y}'." }
+        if mark == "band" {
+            if !names.contains(layer.y2) { return "Expected a series name at layers[$i].y2, received '${layer.y2}'." }
+        } else if !layer.y2.is_empty() { return "Only band layers take y2 at layers[$i]." }
+        let stat = layer.stat
+        if stat != "identity" && stat != "mean" && stat != "median" && stat != "regression" &&
+            stat != "rolling" && stat != "change" && stat != "cumulative" {
+            return "Unknown statistic '$stat' at layers[$i]."
+        }
+        if stat == "rolling" {
+            if layer.window < 1 || layer.window > 10000 { return "Rolling window must be 1 to 10000 at layers[$i]." }
+        } else if layer.window != 3 { return "Only rolling statistics take a window at layers[$i]." }
+    }
+    ""
 }

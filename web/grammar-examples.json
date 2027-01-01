@@ -1,0 +1,309 @@
+[
+  {
+    "type": "layers",
+    "title": "A warm spell arrives early",
+    "subtitle": "Daily highs in May against the usual range for each day, in °C",
+    "layers": [
+      {
+        "mark": "band",
+        "y": "Low",
+        "y2": "High",
+        "label": "Usual range",
+        "color": "#315FAD"
+      },
+      {
+        "mark": "line",
+        "y": "Highs",
+        "label": "Observed",
+        "color": "#C04720"
+      },
+      {
+        "mark": "point",
+        "y": "Highs",
+        "label": "Observed",
+        "color": "#C04720"
+      },
+      {
+        "mark": "line",
+        "y": "Highs",
+        "stat": "mean",
+        "dashed": true,
+        "label": "Period mean",
+        "color": "#144D67"
+      }
+    ],
+    "categories": [ "1 May", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14" ],
+    "series": [
+      {
+        "name": "Highs",
+        "values": [ 13, 14, 12, 16, 15, 19, 23, 26, 25, 22, 18, 16, 18, 21 ]
+      },
+      {
+        "name": "Low",
+        "values": [ 9, 10, 9, 10, 11, 11, 12, 11, 12, 11, 12, 13, 12, 13 ]
+      },
+      {
+        "name": "High",
+        "values": [ 16, 17, 17, 18, 17, 18, 19, 18, 19, 19, 20, 19, 20, 21 ]
+      }
+    ],
+    "theme": "paper",
+    "width": 960,
+    "height": 560,
+    "source": "Illustrative data",
+    "unit": "°"
+  },
+  {
+    "type": "layers",
+    "title": "One city, four morning rushes",
+    "subtitle": "Hourly arrivals by station on a weekday, measured on the same scale",
+    "layers": [
+      {
+        "mark": "area",
+        "y": "Riders",
+        "color": "#5BE3C2"
+      },
+      {
+        "mark": "line",
+        "y": "Riders",
+        "color": "#5BE3C2"
+      }
+    ],
+    "categories": [ "05", "06", "07", "08", "09", "10", "11", "12", "05", "06", "07", "08", "09", "10", "11", "12", "05", "06", "07", "08", "09", "10", "11", "12", "05", "06", "07", "08", "09", "10", "11", "12" ],
+    "series": [
+      {
+        "name": "Riders",
+        "values": [ 62, 161, 562, 925, 694, 352, 234, 258, 41, 97, 240, 403, 294, 123, 152, 162, 20, 39, 103, 265, 641, 492, 312, 236, 295, 493, 474, 373, 252, 282, 346, 430 ]
+      }
+    ],
+    "theme": "night",
+    "width": 960,
+    "height": 720,
+    "source": "Illustrative data",
+    "zero": true,
+    "columns": 2,
+    "facet": [ "Central", "Central", "Central", "Central", "Central", "Central", "Central", "Central", "Harbour", "Harbour", "Harbour", "Harbour", "Harbour", "Harbour", "Harbour", "Harbour", "Campus", "Campus", "Campus", "Campus", "Campus", "Campus", "Campus", "Campus", "Airport", "Airport", "Airport", "Airport", "Airport", "Airport", "Airport", "Airport" ]
+  },
+  {
+    "type": "layers",
+    "title": "Longer waits, fewer returning riders",
+    "subtitle": "Average wait in minutes and the share of first-time riders who return",
+    "layers": [
+      {
+        "mark": "point",
+        "y": "Return rate",
+        "size": "Daily trips",
+        "label": "Route",
+        "color": "#2659B0"
+      },
+      {
+        "mark": "line",
+        "y": "Return rate",
+        "stat": "regression",
+        "label": "Linear fit",
+        "color": "#B54532"
+      }
+    ],
+    "categories": [ "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y" ],
+    "series": [
+      {
+        "name": "Return rate",
+        "values": [ 75, 84, 69, 76, 80, 74, 62, 70, 78, 59, 68, 64, 72, 61, 57, 51, 60, 55, 47, 51, 40, 44, 47, 38, 33 ]
+      },
+      {
+        "name": "Daily trips",
+        "values": [ 1150, 3600, 740, 2400, 1450, 630, 1980, 2970, 1120, 780, 450, 1680, 2590, 530, 2900, 740, 540, 1510, 1910, 680, 1250, 2210, 570, 980, 380 ]
+      }
+    ],
+    "theme": "nordic",
+    "width": 960,
+    "height": 560,
+    "source": "Illustrative data",
+    "xs": [ 2, 2.4, 2.8, 3, 3.8, 4, 4.6, 4.8, 5.1, 5.7, 5.8, 6, 6.6, 7.3, 7.5, 8, 8.6, 9, 9.3, 9.8, 10.6, 11.4, 12, 13, 14 ],
+    "unit": "%",
+    "xLabel": "Average wait (minutes)"
+  },
+  {
+    "type": "layers",
+    "title": "The concert hall turns a corner",
+    "subtitle": "Weekly change in active memberships, including cancellations",
+    "layers": [
+      {
+        "mark": "bar",
+        "y": "Net",
+        "label": "Weekly change",
+        "color": "#7041BC"
+      },
+      {
+        "mark": "line",
+        "y": "Net",
+        "stat": "rolling",
+        "window": 4,
+        "label": "Four-week average",
+        "color": "#A5321C"
+      },
+      {
+        "mark": "point",
+        "y": "Net",
+        "stat": "rolling",
+        "window": 4,
+        "label": "Four-week average",
+        "color": "#A5321C"
+      }
+    ],
+    "categories": [ "W1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" ],
+    "series": [
+      {
+        "name": "Net",
+        "values": [ -62, -40, -49, -20, -30, -24, -10, 17, -16, 28, 47, 26, 67, 48, 53, 78 ]
+      }
+    ],
+    "theme": "bold",
+    "width": 960,
+    "height": 560,
+    "source": "Illustrative data"
+  },
+  {
+    "type": "layers",
+    "title": "The debut album finds a wider audience",
+    "subtitle": "Cumulative streams after release on a logarithmic scale",
+    "layers": [
+      {
+        "mark": "line",
+        "y": "Debut",
+        "color": "#62DBC1"
+      },
+      {
+        "mark": "point",
+        "y": "Debut",
+        "color": "#62DBC1"
+      },
+      {
+        "mark": "line",
+        "y": "EP",
+        "dashed": true,
+        "color": "#FFB682"
+      }
+    ],
+    "categories": [ "Day 1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12" ],
+    "series": [
+      {
+        "name": "Debut",
+        "values": [ 12, 40, 71, 102, 146, 431, 1902, 5710, 12840, 19750, 26430, 32500 ]
+      },
+      {
+        "name": "EP",
+        "values": [ 35, 71, 140, 231, 350, 465, 623, 790, 915, 1114, 1400, 1610 ]
+      }
+    ],
+    "theme": "night",
+    "width": 960,
+    "height": 560,
+    "source": "Illustrative data",
+    "scale": "log"
+  },
+  {
+    "type": "layers",
+    "title": "The book drive hits its goal in week nine",
+    "subtitle": "Donations accumulated each week on a square-root scale",
+    "layers": [
+      {
+        "mark": "bar",
+        "y": "Books",
+        "stat": "cumulative",
+        "label": "Books received",
+        "color": "#00776A"
+      },
+      {
+        "mark": "rule",
+        "value": 1000,
+        "label": "Goal of 1,000",
+        "color": "#AD401C",
+        "dashed": true
+      }
+    ],
+    "categories": [ "W1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12" ],
+    "series": [
+      {
+        "name": "Books",
+        "values": [ 7, 24, 46, 74, 63, 128, 165, 204, 330, 92, 135, 86 ]
+      }
+    ],
+    "theme": "paper",
+    "width": 960,
+    "height": 560,
+    "source": "Illustrative data",
+    "scale": "sqrt",
+    "zero": true
+  },
+  {
+    "type": "layers",
+    "recipe": "difference",
+    "title": "Solar takes the lead in April",
+    "subtitle": "Electricity generated each month on the island, in gigawatt-hours",
+    "layers": [
+      {
+        "mark": "rule",
+        "value": 40,
+        "label": "Monthly target",
+        "color": "#5C4795",
+        "dashed": true
+      }
+    ],
+    "categories": [ "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" ],
+    "series": [
+      {
+        "name": "Solar",
+        "values": [ 6, 13, 22, 32, 41, 46, 52, 43, 33, 22, 12, 4 ]
+      },
+      {
+        "name": "Wind",
+        "values": [ 45, 37, 29, 25, 18, 16, 14, 24, 31, 34, 41, 47 ]
+      }
+    ],
+    "theme": "paper",
+    "width": 960,
+    "height": 560,
+    "zero": true,
+    "source": "Illustrative data"
+  },
+  {
+    "type": "layers",
+    "recipe": "stacked",
+    "title": "Three sold-out shows in a row",
+    "subtitle": "Tickets sold at the box office and online for each performance",
+    "layers": [
+      {
+        "mark": "rule",
+        "value": 500,
+        "label": "Venue capacity",
+        "color": "#B77EFF",
+        "dashed": true
+      },
+      {
+        "mark": "line",
+        "y": "Online",
+        "stat": "rolling",
+        "window": 3,
+        "label": "Online · 3-show mean",
+        "color": "#ffffff"
+      }
+    ],
+    "categories": [ "Show 1", "2", "3", "4", "5", "6", "7", "8", "9", "10" ],
+    "series": [
+      {
+        "name": "Online",
+        "values": [ 95, 110, 162, 183, 224, 312, 300, 367, 399, 422 ]
+      },
+      {
+        "name": "Box office",
+        "values": [ 73, 104, 161, 111, 102, 148, 177, 133, 101, 78 ]
+      }
+    ],
+    "theme": "night",
+    "width": 960,
+    "height": 560,
+    "zero": true,
+    "source": "Illustrative data"
+  }
+]

@@ -1,6 +1,9 @@
 namespace chartur
 
 fn dash_for(s: Spec, i: u64) -> str {
+    if !s.layers.is_empty() {
+        return if s.layers[i].dashed { " stroke-dasharray=\"7 5\"" } else { "" }
+    }
     if s.theme != "ink" || i == 0 { return "" }
     let patterns = ["","8 5","2 5","11 4 2 4","4 4","14 6","9 3 3 3","1 4"]
     " stroke-dasharray=\"${patterns[i]}\""
@@ -19,7 +22,7 @@ fn path_marks(mut svg: str, chart: Chart, l: Layout, p: Palette, index: u64, fil
     let series = chart.series[index]
     let rows = series.values.len()
     let color = p.colors[index]
-    let base = px(map_value(l,0.0))
+    let base = if fill { px(map_value(l,0.0)) } else { "" }
     let open = false
     let path = ""
     let points = ""
@@ -36,7 +39,7 @@ fn path_marks(mut svg: str, chart: Chart, l: Layout, p: Palette, index: u64, fil
         path.push("$op$X $Y")
         if end && fill { path.push("L$X ${base}Z") }
         let focus = chart.spec.highlight == i.to_i32()
-        if !fill && (focus || chart.spec.kind == "slope" || (rows <= 12 && l.right-l.left > rows.to_f64()*18.0) || end || !open) {
+        if !fill && (chart.spec.layers.is_empty() || (end && !open)) && (focus || chart.spec.kind == "slope" || (rows <= 12 && l.right-l.left > rows.to_f64()*18.0) || end || !open) {
             let r = if focus { 5.75 } else if chart.spec.kind == "slope" { 5.0 } else { 3.65 }
             point(mut points,i,x,y,r,color,p.bg,1.0)
         }
@@ -73,10 +76,9 @@ fn bar_labels(mut svg: str, s: Spec, l: Layout, p: Palette, value: f64, center: 
     true
 }
 
-fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut coverage: Coverage, mut issues: Vec<str>) {
+fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, n: u64, mut coverage: Coverage, mut issues: Vec<str>) {
     let s = chart.spec
     let k = s.kind
-    let n = chart.series.len()
     let rows = chart.categories.len()
     let pos = Vec.filled<f64>(rows,0.0)
     let neg = Vec.filled<f64>(rows,0.0)
@@ -105,7 +107,7 @@ fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut co
         let series = chart.series[j]
         let color = p.colors[j]
         svg.push("<g data-series=\"$j\"><title>${escape_xml(series.name)}</title>\n")
-        if k == "difference" || k == "area" || k == "line" || k == "slope" {
+        if recipe_geometry(k) == "line" || k == "area" {
             path_marks(mut svg,chart,l,p,j,false,dense)
         } else {
             for i in 0..rows {
@@ -120,7 +122,7 @@ fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut co
                     if v >= 0.0 { pos[i] += v } else { neg[i] += v }
                 }
                 let use_color = if focus && n == 1 { p.colors[1] } else { color }
-                if k == "scatter" || k == "dot" || k == "dumbbell" {
+                if recipe_geometry(k) == "point" {
                     let r = if focus { 6.0 } else if rows*n >= 2000 { 2.45 } else { 4.65 }
                     let opacity = if k == "dot" || k == "dumbbell" || focus { 1.0 } else { 0.82 }
                     if k == "dumbbell" && j == 0 {
@@ -140,7 +142,7 @@ fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut co
                 if w < 1.0 || h < 1.0 { tiny += 1 }
                 let attr = if n == 1 && s.highlight >= 0 && !focus { " fill-opacity=\"0.8\"" } else { "" }
                 svg.push("<rect data-row=\"$i\" x=\"${px(x)}\" y=\"${px(y)}\" width=\"${px(w)}\" height=\"${px(h)}\" fill=\"$use_color\"$attr/>\n")
-                if s.labels && s.annotations.is_empty() && s.reference.is_none() && n == 1 && !stacked && !bar_labels(mut svg,s,l,p,v,category,b,band) { omitted += 1 }
+                if s.recipe.is_empty() && s.labels && s.annotations.is_empty() && s.reference.is_none() && n == 1 && !stacked && !bar_labels(mut svg,s,l,p,v,category,b,band) { omitted += 1 }
             }
         }
         svg.push("</g>\n")

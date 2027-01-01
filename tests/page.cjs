@@ -15,6 +15,7 @@ const layouts = [
 ];
 const fixtures = [
   ...examples,
+  ...require("../web/grammar-examples.json"),
   {
     type: 'scatter', locale: 'da', title: 'Ærø & "Ø" </title><b>tekst</b>',
     prefix: '≈ ', unit: ' <kr.>', xLabel: 'A & B',
@@ -32,6 +33,15 @@ const fixtures = [
   }
 ];
 
+function sizes(spec) {
+  if (!spec.facet) return layouts;
+  const n = new Set(spec.facet).size;
+  return layouts.map(([name,w,h])=>{
+    const cols = Math.min(spec.columns??2,Math.max(1,Math.floor(w/292)));
+    return [name,w,Math.min(1600,Math.max(h,220+220*Math.ceil(n/cols)))];
+  });
+}
+
 function prepare(spec) {
   const input = JSON.stringify(spec);
   const native = spawnSync(path.join(build, 'chartur'), ['html', '-'], {
@@ -42,7 +52,7 @@ function prepare(spec) {
   const { html } = wasm(input, '', 'html');
   assert.ok(html === native.stdout, 'Native/WASM page mismatch: ' + spec.title);
   assert.ok(html === wasm(input, '', 'html').html, 'Nondeterministic HTML');
-  for (const [name, width, height] of layouts) {
+  for (const [name, width, height] of sizes(spec)) {
     const { svg } = wasm({ ...spec, width, height });
     assert.ok(html.includes('<div class="' + name + '">' + svg + '</div>'), 'Wrong embedded SVG: ' + name);
   }
@@ -50,18 +60,21 @@ function prepare(spec) {
 }
 
 function expectedTable(spec) {
-  const da = spec.locale === 'da', scatter = spec.type === 'scatter';
+  const da = spec.locale === 'da', scatter = !!spec.xs;
   const label = da ? 'Kategori' : 'Category';
   const columns = [scatter ? label : spec.xLabel || label];
+  if (spec.facet) columns.push('Facet');
   if (scatter) columns.push(spec.xLabel || 'X');
   columns.push(...spec.series.map(s => s.name));
   const number = n => da ? String(n).replace('.', ',') : String(n);
   const rows = spec.categories.map((category, i) => {
     const row = [category];
+    if (spec.facet) row.push(spec.facet[i]);
     if (scatter) row.push(number(spec.xs[i]));
     for (const series of spec.series) {
       const n = series.values[i];
       if (n === null) row.push(da ? 'Mangler' : 'Missing');
+      else if(spec.type==='layers' && !spec.recipe && !spec.layers.some(l=>l.y===series.name||l.y2===series.name)) row.push(number(n));
       else row.push((spec.prefix || '') + number(n) + (spec.unit || ''));
     }
     return row;
@@ -71,7 +84,7 @@ function expectedTable(spec) {
 
 // Resize a live, script-disabled document across both breakpoints in both
 // directions. No reload is allowed between viewport changes.
-async function checkLayout(page, width) {
+async function checkLayout(page, width, spec) {
   await page.setViewportSize({ width, height: 900 });
   const result = await page.evaluate(() => {
     const svgs = [...document.querySelectorAll('svg')];
@@ -85,7 +98,7 @@ async function checkLayout(page, width) {
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
     };
   });
-  const [name, w, h] = layouts[width < 610 ? 0 : width < 960 ? 1 : 2];
+  const [name, w, h] = sizes(spec)[width < 610 ? 0 : width < 960 ? 1 : 2];
   assert.equal(result.total, layouts.length);
   assert.equal(result.visible, 1, 'Expected exactly one visible layout');
   assert.equal(result.layout, name, 'Layout at ' + width);
@@ -126,9 +139,9 @@ async function run(target, documents) {
     for (const { spec, html } of documents) {
       try {
         await page.setContent(html);
-        for (const width of [320, 609, 610, 959, 960, 1440, 720, 360]) await checkLayout(page, width);
+        for (const width of [320, 609, 610, 959, 960, 1440, 720, 360]) await checkLayout(page, width, spec);
         await checkTable(page, spec);
-        await checkLayout(page, 320);
+        await checkLayout(page, 320, spec);
         await page.locator('summary').press('Enter');
         assert.ok(!await page.locator('table').isVisible(), 'Table must close by keyboard');
       } catch (error) {

@@ -1,7 +1,8 @@
 namespace chartur
 
 fn map_value(l: Layout, value: f64) -> f64 {
-    let fraction = (value-l.axis.lo)/(l.axis.hi-l.axis.lo)
+    let low = project_value(l.scale,l.axis.lo)
+    let fraction = (project_value(l.scale,value)-low)/(project_value(l.scale,l.axis.hi)-low)
     if l.sideways { l.left+(l.right-l.left)*fraction }
     else { l.bottom-(l.bottom-l.top)*fraction }
 }
@@ -12,7 +13,7 @@ fn category_position(chart: Chart, l: Layout, row: u64) -> f64 {
     if k == "scatter" {
         return l.left+(l.right-l.left)*(chart.xs[row]-l.x_axis.lo)/(l.x_axis.hi-l.x_axis.lo)
     }
-    let fraction = if n > 1 && (k == "difference" || k == "line" || k == "area" || k == "slope") {
+    let fraction = if !l.banded && n > 1 && (k == "difference" || k == "line" || k == "area" || k == "slope") {
         row.to_f64()/(n-1).to_f64()
     } else { (row.to_f64()+0.5)/n.to_f64() }
     if l.sideways { l.top+(l.bottom-l.top)*fraction }
@@ -35,7 +36,7 @@ fn x_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Cov
         let x = if scatter { l.left+(l.right-l.left)*(l.x_axis.ticks[i]-l.x_axis.lo)/(l.x_axis.hi-l.x_axis.lo) }
             else if l.sideways { map_value(l,l.axis.ticks[i]) } else { category_position(chart,l,i) }
         let name = if scatter { display_number(l.x_axis.ticks[i],l.x_axis.step,chart.spec.locale == "da") }
-            else if l.sideways { axis_label(chart.spec,l.axis.ticks[i],l.axis.step) } else { chart.categories[i].clone() }
+            else if l.sideways { tick_text(chart.spec,l.axis,l.axis.ticks[i]) } else { chart.categories[i].clone() }
         let w = text_width(name,l.font)
         max_label = std.f64.max(max_label,w)
         let short = if scatter || l.sideways { name.clone() } else { category_fit(name,l.font,label_limit) }
@@ -89,7 +90,7 @@ fn axes(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Coverag
             rule(mut svg,pos,l.top,pos,l.bottom,stroke,sw)
         } else {
             rule(mut svg,l.left,pos,l.right,pos,stroke,sw)
-            let label = axis_label(chart.spec,v,l.axis.step)
+            let label = tick_text(chart.spec,l.axis,v)
             write_text(mut svg,"y",l.left-12.0,pos+size*0.33,size,p.muted,"end",400,label," data-tick=\"${std.json.encode(v)}\"")
         }
     }

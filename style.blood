@@ -121,3 +121,24 @@ const ASCII_WIDTH: [u16; 95] = [
     611,278,278,556,278,889,611,611,611,611,389,556,
     333,611,556,778,556,556,500,389,280,389,584
 ]
+
+// Grammar colors have already passed strict #RRGGBB validation.
+fn hex_value(c: u8) -> u64 {
+    if c <= '9' { return c.to_u64()-48 }
+    if c <= 'F' { c.to_u64()-55 } else { c.to_u64()-87 }
+}
+
+fn linear_channel(color: str, i: u64) -> f64 {
+    let v = (hex_value(color.byte(i))*16+hex_value(color.byte(i+1))).to_f64()/255.0
+    if v <= 0.04045 { v/12.92 } else { std.f64.pow((v+0.055)/1.055,2.4) }
+}
+
+fn luminance(color: str) -> f64 {
+    0.2126*linear_channel(color,1)+0.7152*linear_channel(color,3)+0.0722*linear_channel(color,5)
+}
+
+fn color_contrast(a: str, b: str) -> f64 {
+    let x = luminance(a)
+    let y = luminance(b)
+    (std.f64.max(x,y)+0.05)/(std.f64.min(x,y)+0.05)
+}

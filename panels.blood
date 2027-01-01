@@ -1,0 +1,136 @@
+namespace chartur
+
+// Resolve channels once. The series order inside a panel matches layer order.
+struct Panel {
+    name: str
+    sizes: Series = Series {}
+    data: Chart
+    other: Vec<Series> = []
+    counts: Vec<u64> = []
+}
+
+fn facet_names(s: Spec) -> Vec<str> {
+    let names: Vec<str> = []
+    if s.facet.is_empty() { return [""] }
+    for f in s.facet {
+        if !names.contains(f) { names.push(f.clone()) }
+    }
+    names
+}
+
+fn column_id(c: Chart, name: str) -> u64 {
+    for j in 0..c.series.len() {
+        if c.series[j].name == name { return j }
+    }
+    0
+}
+
+fn layer_title(layer: Layer) -> str {
+    if !layer.label.is_empty() { return layer.label.clone() }
+    if layer.value is .Some(v) { return exact_number(v,false) }
+    if layer.mark == "band" { return "${layer.y} – ${layer.y2}" }
+    if layer.stat == "rolling" { return "${layer.y} · ${layer.window} rolling" }
+    if layer.stat != "identity" { return "${layer.y} · ${layer.stat}" }
+    layer.y.clone()
+}
+
+fn layer_colors(c: Chart) -> Palette {
+    let p = palette(c.spec.theme)
+    for i in 0..c.spec.layers.len() {
+        let layer = c.spec.layers[i]
+        if !layer.color.is_empty() { p.colors[i] = layer.color.clone() }
+        else {
+            for j in 0..i {
+                let prior = c.spec.layers[j]
+                if layer.y == prior.y && layer.stat == prior.stat && layer.window == prior.window &&
+                    layer.mark != "rule" && layer.mark != "band" && prior.mark != "band" {
+                    p.colors[i] = p.colors[j].clone()
+                    break
+                }
+            }
+        }
+    }
+    p
+}
+
+fn panel_data(c: Chart, name: str, bars: bool) -> Panel {
+    let kind = if !c.spec.recipe.is_empty() { c.spec.recipe.clone() } else if !c.xs.is_empty() { "scatter" } else if bars { "bar" } else { "line" }
+    let spec = c.spec.clone()
+    spec.kind = kind
+    spec.facet = []
+    let data = Chart {spec:move spec}
+    let columns: Vec<Series> = []
+    for line in c.series { columns.push(Series {name:line.name.clone()}) }
+    for i in 0..c.categories.len() {
+        if !c.spec.facet.is_empty() && c.spec.facet[i] != name { continue }
+        data.categories.push(c.categories[i].clone())
+        if !c.xs.is_empty() { data.xs.push(c.xs[i]) }
+        for j in 0..columns.len() {
+            columns[j].values.push(c.series[j].values[i])
+            columns[j].valid.push(valid_at(c.series[j],i))
+        }
+    }
+    let n = data.categories.len()
+    let sizes = Series {}
+    let others: Vec<Series> = []
+    let counts: Vec<u64> = []
+    for layer in c.spec.layers {
+        let a = Series {}
+        let b = Series {}
+        if layer.value is .Some(value) {
+            a.values = Vec.filled<f64>(n,value)
+        } else {
+            a = transform_series(columns[column_id(c,layer.y)],data.xs,layer.stat,layer.window)
+            if layer.mark == "band" {
+                b = transform_series(columns[column_id(c,layer.y2)],data.xs,layer.stat,layer.window)
+                if a.valid.is_empty() { a.valid = Vec.filled<bool>(n,true) }
+                for i in 0..n { if !valid_at(b,i) { a.valid[i] = false } }
+            }
+        }
+        if !layer.size.is_empty() {
+            if sizes.values.is_empty() { sizes = columns[column_id(c,layer.size)].clone() }
+            if a.valid.is_empty() { a.valid = Vec.filled<bool>(n,true) }
+            for i in 0..n {
+                if !valid_at(sizes,i) || sizes.values[i] == 0.0 { a.valid[i] = false }
+            }
+        }
+        let count = 0u64
+        for i in 0..n { if valid_at(a,i) { count += 1 } }
+        if layer.mark == "rule" { count = 1 }
+        counts.push(count)
+        a.name = layer_title(layer)
+        data.series.push(move a)
+        others.push(move b)
+    }
+    Panel {name:name.clone(),sizes:move sizes,data:move data,other:move others,counts:move counts}
+}
+
+// A shared legend takes one slot for superposed marks with the same encoding.
+fn layer_frame(c: Chart, p: Palette, mut svg: str) -> Frame {
+    let guide = Chart {spec:c.spec.clone(),categories:[""]}
+    guide.spec.layers = []
+    let colors = p.clone()
+    let keys = Set.new<str>()
+    for i in 0..c.spec.layers.len() {
+        let layer = c.spec.layers[i]
+        let label = layer_title(layer)
+        if !keys.insert("${p.colors[i]}${layer.dashed}$label") { continue }
+        colors.colors[guide.series.len()] = p.colors[i].clone()
+        guide.series.push(Series {name:move label,values:[0.0]})
+        guide.spec.layers.push(layer.clone())
+    }
+    frame(guide,colors,mut svg)
+}
+
+fn panel_report(panel: Panel, l: Layout, x: f64, y: f64) -> str {
+    let n = panel.data.categories.len()
+    let r = "{\"name\":${std.json.encode(panel.name)},\"x\":${px(x)},\"y\":${px(y)},\"rows\":$n"
+    r.push(",\"plot\":{\"x\":${px(l.left)},\"y\":${px(l.top)},\"width\":${px(l.right-l.left)},\"height\":${px(l.bottom-l.top)}},\"layers\":[")
+    for j in 0..panel.counts.len() {
+        let layer = panel.data.spec.layers[j]
+        if j != 0 { r.push(",") }
+        r.push("{\"mark\":\"${layer.mark}\",\"stat\":\"${layer.stat}\",\"count\":${panel.counts[j]}}")
+    }
+    r.push("]}")
+    move r
+}

@@ -1,5 +1,38 @@
 (() => {
   const $ = id => document.getElementById(id);
+  // Load the second editor once. Each editor keeps its own draft and undo stack.
+  const grammarFrame = $('grammarFrame');
+  // Local WebKit frames can change WindowProxy identity during first paint.
+  const frameKey = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  function openGrammar(raw, copied = false) {
+    const deliver = () => {
+      if (raw) grammarFrame.contentWindow.postMessage({type:'chartur:open',raw,frameKey,copied}, '*');
+    };
+    $('grammarDialog').showModal();
+    if (!grammarFrame.hasAttribute('srcdoc')) {
+      grammarFrame.onload = () => { grammarFrame.onload = null; deliver() };
+      grammarFrame.srcdoc = grammarSource.replace('<head>', '<head><meta name="chartur-frame" content="'+frameKey+'">')
+        .replace('__CHARTUR_BINARY__', () => binary);
+    } else deliver();
+  }
+  $('openGrammar').onclick = () => openGrammar();
+  $('asLayers').onclick = () => {
+    if (!rendered) return;
+    const {type='line', highlight, annotations, compact, reference, referenceLabel, ...data} = rendered.data;
+    const layers = reference == null ? [] : [{
+      mark:'rule',value:reference,dashed:true,...(referenceLabel ? {label:referenceLabel} : {})
+    }];
+    const spec = {...data,type:'layers',recipe:type,layers};
+    try {
+      const raw = pretty(spec);
+      engine(raw);
+      openGrammar(raw, true);
+    } catch (e) { notify(e.message) }
+  };
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'chartur:studio' && event.data.frameKey === frameKey)
+      $('grammarDialog').close();
+  });
   const all = selector => [...document.querySelectorAll(selector)];
   function pretty(obj) {
     const text = JSON.stringify(obj,null,2);
@@ -452,6 +485,7 @@
     $('size').hidden = $('stats').hidden = false;
   }
   function error(message) {
+    $("asLayers").disabled = true;
     rendered = null;
     listNotes();
     $('reason').textContent = $('dataError').textContent = $('inspectionError').textContent = message;
@@ -475,6 +509,7 @@
   function render() {
     try {
       if (!current.raw.trim()) throw new Error('Paste a table with headers or a chart in JSON format.');
+      if (settings()?.type === "layers") throw Error("Open this JSON file with Open file or paste it into Grammar → JSON.");
       const json = isJSON(current.raw);
       const {svg,report} = json ? engine(current.raw) : engine(current.options,current.raw);
       const {x,y,...design} = current.options || {};
@@ -484,6 +519,7 @@
       $('problem').hidden = true;
       inspect(report, spec);
       rendered = {svg,report,spec,data:JSON.parse(spec.trimStart())};
+      $("asLayers").disabled = false;
       listNotes();
       showFit(report);
       $('convert').disabled = false;
@@ -585,6 +621,11 @@
     try {
       if (file.size > 4194304) throw new Error('Choose a file up to 4 MiB.');
       const raw = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      if (isJSON(raw)) {
+        let layered = false;
+        try { layered = JSON.parse(raw.trimStart())?.type === "layers" } catch {}
+        if (layered) { engine(raw); openGrammar(raw); return }
+      }
       commit({raw,options:{}});
       switchPanel('data');
       if (matchMedia('(max-width:860px)').matches) window.scrollTo(0,0);

@@ -1,0 +1,69 @@
+namespace chartur
+
+test "fluent plot matches JSON facets across render, fit and HTML" {
+    let source = parse_csv("Month,Revenue\nJan,16\nFeb,22\nMar,24\nJan,11\nFeb,19\nMar,15", Spec {})
+    let p = plot(source)
+        .title("Revenue by region")
+        .theme("nordic")
+        .line("Revenue")
+        .point("Revenue")
+        .layer(Layer {mark:"line", y:"Revenue", stat:"mean", dashed:true})
+        .facet(["East","East","East","West","West","West"])
+        .columns(2)
+    let expected = parse_json(r#"{
+        "type":"layers","theme":"nordic","title":"Revenue by region",
+        "categories":["Jan","Feb","Mar","Jan","Feb","Mar"],
+        "series":[{"name":"Revenue","values":[16,22,24,11,19,15]}],
+        "layers":[
+            {"mark":"line","y":"Revenue"},
+            {"mark":"point","y":"Revenue"},
+            {"mark":"line","y":"Revenue","stat":"mean","dashed":true}
+        ],
+        "facet":["East","East","East","West","West","West"],"columns":2
+    }"#)
+    let result = p.render()
+    assert result.error.is_empty() && expected.error.is_empty()
+    assert result.svg == render(expected).svg && result.report == render(expected).report
+    assert p.fit().error.is_empty() && p.fit().report == fit(expected).report
+    assert p.html().html.contains("<table>") && p.html().html == render_page(expected).html
+    let built = p.build()
+    assert built.spec.kind == "layers" && built.spec.layers.len() == 3
+    assert render(built).svg == result.svg
+}
+
+test "fluent plot preserves field names, layer order, gaps and custom channels" {
+    let source = parse_csv("Day,Low,High,Actual\nA,1,6,3\nB,1,4,\nC,4,9,7", Spec {})
+    let chart = plot(source)
+        .band("Low","High")
+        .point("Actual")
+        .trend("Actual")
+        .rule(5.0)
+        .layer(mark:"line", y:"High", color:"#315FAD", label:"Upper")
+        .scale("sqrt")
+        .build()
+    let layers = chart.spec.layers
+    assert layers.len() == 5 && chart.spec.scale == "sqrt"
+    assert layers[0].mark == "band" && layers[0].y == "Low" && layers[0].y2 == "High"
+    assert layers[1].mark == "point" && !chart.series[2].valid[1]
+    assert layers[2].stat == "regression" && layers[2].dashed
+    assert layers[3].mark == "rule" && layers[3].value == .Some(5.0)
+    assert layers[4].color == "#315FAD" && layers[4].label == "Upper"
+    assert render(chart).error.is_empty()
+}
+
+test "fluent plot appends to recipes and preserves existing layers" {
+    let source = parse_csv("Day,Visits\nA,5\nB,8\nC,2", Spec {kind:"bar"})
+    let composed = compose(source, [Layer {mark:"rule", value:.Some(4.0)}])
+    let overlay = plot(composed).point("Visits").render()
+    let built = plot(source).recipe("bar").rule(4.0).point("Visits").render()
+    assert built.error.is_empty() && overlay.svg == built.svg
+}
+
+test "fluent plot delegates errors to the shared validator" {
+    let bad = parse_csv("Day,Visits\nA,NaN", Spec {})
+    assert plot(bad).bar("Visits").render().error.contains("number")
+    let source = parse_csv("Day,Visits\nA,5\nB,8", Spec {})
+    assert plot(source.clone()).area("Visits").scale("log").render().error.contains("log")
+    assert plot(source.clone()).bar("Unknown").render().error.contains("Unknown")
+    assert plot(source).bar("Visits").facet(["East"]).render().error.contains("facet")
+}

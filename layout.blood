@@ -1,6 +1,8 @@
 namespace chartur
 
 struct Layout {
+    scale: str = "linear"
+    banded: bool = false
     w: f64
     h: f64
     pad: f64
@@ -21,7 +23,7 @@ struct Layout {
 fn reject(s: str) -> Output { Output {error:s.clone()} }
 
 fn has_type(kind: str) -> bool {
-    for name in ["line","area","bar","stacked","horizontal","scatter","slope","dot","dumbbell","difference"] {
+    for name in ["line","area","bar","stacked","horizontal","scatter","slope","dot","dumbbell","difference","layers"] {
         if kind == name { return true }
     }
     false
@@ -31,7 +33,9 @@ fn valid_chart(chart: Chart) -> str {
     let s = chart.spec
     let rows = chart.categories.len()
     if !chart.error.is_empty() { return chart.error.clone() }
-    if !has_type(s.kind) { return "Unknown type. Use line, area, bar, stacked, horizontal, scatter, slope, dot, dumbbell or difference." }
+    if !has_type(s.kind) { return "Unknown type. Use line, area, bar, stacked, horizontal, scatter, slope, dot, dumbbell, difference or layers." }
+    let grammar_error = grammar_input_error(chart)
+    if !grammar_error.is_empty() { return grammar_error }
     if s.width < 320 || s.width > 2400 || s.height < 320 || s.height > 1600 { return "Width must be 320–2400 and height 320–1600." }
     if s.theme != "paper" && s.theme != "night" && s.theme != "nordic" && s.theme != "ink" && s.theme != "bold" { return "Unknown theme. Use paper, night, nordic, ink or bold." }
     if s.locale != "da" && s.locale != "en" { return "Locale must be en or da." }
@@ -92,7 +96,7 @@ fn axis_label(s: Spec, value: f64, step: f64) -> str {
 }
 
 fn category_axis(chart: Chart, target: u64) -> Axis {
-    if chart.spec.kind != "scatter" { return axis_of(0.0,1.0,2,true) }
+    if chart.xs.is_empty() || (chart.spec.kind != "scatter" && chart.spec.kind != "layers") { return axis_of(0.0,1.0,2,true) }
     let lo = chart.xs[0]
     let hi = lo
     for x in chart.xs { lo = std.f64.min(x,lo); hi = std.f64.max(x,hi) }
@@ -192,11 +196,11 @@ fn legend(chart: Chart, p: Palette, mut svg: str, mut issues: Vec<str>, pad: f64
             x = pad
         }
         let cy = px(top-size*0.32)
-        let k = chart.spec.kind
-        if k == "dumbbell" || k == "dot" || k == "scatter" {
+        let k = if chart.spec.kind == "layers" { chart.spec.layers[i].mark } else { chart.spec.kind }
+        if k == "dumbbell" || k == "dot" || k == "scatter" || k == "point" {
             let fill: view str = if k == "dumbbell" && i == 0 { p.bg } else { p.colors[i] }
             svg.push("<circle cx=\"${px(x+7.0)}\" cy=\"$cy\" r=\"4.5\" stroke=\"${p.colors[i]}\" stroke-width=\"2\" fill=\"$fill\"/>")
-        } else if k == "difference" || k == "line" || k == "area" || k == "slope" {
+        } else if k == "rule" || k == "difference" || k == "line" || k == "area" || k == "slope" {
             let dash = dash_for(chart.spec,i)
             svg.push("<path d=\"M${px(x)} ${cy}h14\" stroke=\"${p.colors[i]}\" stroke-width=\"3.2\"$dash/>")
         } else {
@@ -209,7 +213,16 @@ fn legend(chart: Chart, p: Palette, mut svg: str, mut issues: Vec<str>, pad: f64
     top+size*0.45
 }
 
-fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
+struct Frame {
+    font: f64
+    pad: f64
+    top: f64
+    bottom: f64
+    direct: bool
+    warnings: Vec<str>
+}
+
+fn frame(chart: Chart, p: Palette, mut svg: str) -> Frame {
     let s = chart.spec
     let w = s.width.to_f64()
     let h = s.height.to_f64()
@@ -219,7 +232,6 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
     let heading = if slim { 21.0 } else { std.f64.clamp(w/29.0,23.0,42.0) }
     let n = chart.series.len()
     let rows = chart.categories.len()
-    let sideways = s.kind == "horizontal" || s.kind == "dot" || s.kind == "dumbbell"
     let direct = s.labels && (s.kind == "difference" || s.kind == "slope" || s.kind == "line" || s.kind == "area") && n <= 5 && w >= 530.0 && h >= 380.0
     for line in chart.series {
         if !valid_at(line,rows-1) || line.name.is_empty() { direct = false }
@@ -230,7 +242,7 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
     if !s.subtitle.is_empty() {
         y = label_row(mut svg,mut issues,"subtitle",s.subtitle,pad,y+4.0,w,font*1.12,p.muted,400,h >= 410.0 && n <= 5)
     }
-    if !direct && (n > 1 || (s.title.is_empty() && !chart.series[0].name.is_empty())) {
+    if !direct && ((s.kind == "layers" && s.labels) || (s.kind != "layers" && (n > 1 || (s.title.is_empty() && !chart.series[0].name.is_empty())))) {
         y = legend(chart,p,mut svg,mut issues,pad,w,font,y+font*0.88)
     }
     if !s.y_label.is_empty() {
@@ -257,6 +269,28 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
         direct = false
         top = legend(chart,p,mut svg,mut issues,pad,w,font,y+font*0.8)+font*1.75
     }
+    if !s.x_label.is_empty() {
+        let label = shorten(s.x_label,font,w-pad*2.0)
+        if label != s.x_label { issues.push("Shortened x axis title.") }
+        write_text(mut svg,"x-label",w*0.5,footer+font*0.74,font,p.ink,"middle",700,label,"")
+    }
+    Frame {font:font,pad:pad,top:top,bottom:bottom,direct:direct,warnings:move issues}
+}
+
+fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
+    let f = frame(chart,p,mut svg)
+    let n = chart.series.len()
+    let s = chart.spec
+    let w = s.width.to_f64()
+    let h = s.height.to_f64()
+    let rows = chart.categories.len()
+    let sideways = horizontal_recipe(s.kind)
+    let top = f.top
+    let bottom = f.bottom
+    let direct = f.direct
+    let pad = f.pad
+    let font = f.font
+    let issues = f.warnings
     let target = if sideways { (w*0.63/74.0).to_u64() } else { ((bottom-top)/52.0).to_u64() }
     let axis = value_axis(chart,std.num.clamp(target,2u64,9u64))
     let max_axis = 0.0f64
@@ -285,11 +319,6 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
         let end = display_number(x_axis.hi,x_axis.step,s.locale == "da")
         left = std.f64.max(left,pad+text_width(start,font)*0.5)
         right -= text_width(end,font)*0.5
-    }
-    if !s.x_label.is_empty() {
-        let label = shorten(s.x_label,font,w-pad*2.0)
-        if label != s.x_label { issues.push("Shortened x axis title.") }
-        write_text(mut svg,"x-label",w*0.5,footer+font*0.74,font,p.ink,"middle",700,label,"")
     }
     // Score available category bandwidth before committing the axes. For
     // moderate density a second label row costs less than losing categories.

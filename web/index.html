@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Design charts from CSV or JSON in your browser. Export SVG, PNG and editable chart files. Chartur runs locally using Blood and WebAssembly.">
 <title>Chartur Studio</title>
 <style>/* STYLE */</style>
@@ -17,6 +17,7 @@
     </svg>
     Chartur <span>Studio</span>
   </h1>
+  <button id="openGrammar" title="Open the Grammar of Graphics editor" aria-label="Open Grammar"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>Grammar</span></button>
   <div class="history">
     <button class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" disabled><i data-icon="undo"></i></button>
     <button class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl or ⌘ Shift Z)" disabled><i data-icon="redo"></i></button>
@@ -74,7 +75,7 @@
     </nav>
     <section id="design" aria-label="Design">
       <div class="controls">
-        <h2>Chart type</h2>
+        <div class="row"><h2>Chart type</h2><button class="secondary" id="asLayers" title="Copy data and chart type to Grammar. Notes, highlights and compact mode stay in Studio.">Edit as layers</button></div>
         <div id="types" role="group" aria-label="Chart type"></div>
         <h2>Theme</h2>
         <div id="themes" role="group" aria-label="Theme"></div>
@@ -192,6 +193,7 @@
   </div>
   <div id="scroll"><div id="proof"></div></div>
 </dialog>
+<dialog id="grammarDialog" aria-label="Chartur Grammar"><iframe id="grammarFrame" title="Grammar of Graphics editor"></iframe></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Chartur Studio needs JavaScript and WebAssembly enabled to draw charts locally.</noscript>
 <script>/* APP */</script>

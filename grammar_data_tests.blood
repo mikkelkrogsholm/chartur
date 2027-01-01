@@ -1,0 +1,169 @@
+namespace chartur
+
+test "layer grammar maps named channels and facet rows with explicit numeric x" {
+    let c = parse_json(r##"{
+        "layers":[
+            {"mark":"band","y":"Low","y2":"High","color":"#12eE90","label":"Range"},
+            {"mark":"line","y":"High","stat":"rolling","window":2,"dashed":true},
+            {"mark":"point","y":"Low"},
+            {"mark":"rule","value":-1.25,"label":"Baseline"}
+        ],
+        "series":[{"name":"Low","values":[0,1,null,4]},{"name":"High","values":[1,2,7,9]}],
+        "xs":[0.5,2,0.5,4.25],"columns":1,"scale":"sqrt",
+        "facet":["Å","Å","Ø","Ø"],"type":"layers"
+    }"##)
+    assert c.error == ""
+    assert c.spec.kind == "layers" && c.spec.scale == "sqrt"
+    assert c.xs[3] == 4.25 && c.categories[3] == "4.25"
+    assert c.spec.facet[2] == "Ø" && c.spec.columns == 1
+    let layers = c.spec.layers
+    assert layers.len() == 4
+    assert layers[0].y == "Low" && layers[0].y2 == "High"
+    assert layers[0].color == "#12eE90" && layers[0].label == "Range"
+    assert layers[1].stat == "rolling" && layers[1].window == 2 && layers[1].dashed
+    assert layers[2].mark == "point" && layers[2].stat == "identity"
+    assert layers[3].value == .Some(-1.25)
+}
+
+test "CSV layer names resolve against selected columns" {
+    let options = r#"{"type":"layers","x":"day","y":"Visits","layers":[{"mark":"bar","y":"Visits"}]}"#
+    let csv = "day,Visits,Other\nMon,3,n/a\nTue,4,n/a"
+    let c = parse_request(options,csv)
+    assert c.error == "" && c.categories[1] == "Tue" && c.series.len() == 1
+    assert c.spec.scale == "linear" && c.spec.columns == 2
+    assert c.spec.layers[0].mark == "bar"
+    assert parse_request(options.replace("bar","line"),csv).error == ""
+    let bad = r#"{"type":"layers","y":"Visits","layers":[{"mark":"bar","y":"Other"}]}"#
+    assert parse_request(bad,csv).error.contains("Other")
+}
+
+test "reject layer field typos, duplicate keys and invalid channel combinations" {
+    let bad: Vec<str> = [
+        "null", "7", "{}", r#"{"mark":"unknown","y":"a"}"#,
+        r#"{"mark":"line","mark":"point","y":"a"}"#, r#"{"mark":"line","y":"a","z":3}"#,
+        r#"{"mark":"line"}"#, r#"{"mark":"point","y":"b"}"#, r#"{"mark":"line","y":0}"#,
+        r#"{"mark":"rule"}"#, r#"{"mark":"rule","value":null}"#, r#"{"mark":"rule","value":1e13}"#,
+        r#"{"mark":"rule","value":2,"y":"a"}"#, r#"{"mark":"rule","value":2,"stat":"mean"}"#,
+        r#"{"mark":"line","value":3,"y":"a"}"#, r#"{"mark":"band","y":"a"}"#,
+        r#"{"mark":"area","y":"a","y2":"a"}"#, r#"{"mark":"band","y":"a","y2":"b"}"#,
+        r#"{"mark":"line","y":"a","stat":"none"}"#, r#"{"mark":"line","y":"a","window":3}"#,
+        r#"{"mark":"line","y":"a","stat":"rolling","window":0}"#,
+        r#"{"mark":"line","y":"a","stat":"rolling","window":10001}"#,
+        r#"{"mark":"line","y":"a","stat":"rolling","window":2.5}"#,
+        r#"{"mark":"point","y":"a","dashed":true}"#, r#"{"mark":"line","y":"a","dashed":1}"#,
+        r#"{"mark":"point","y":"a","color":""}"#, r#"{"mark":"point","y":"a","color":"url(x)"}"#,
+        r##"{"mark":"line","y":"a","color":"#12345g"}"##,
+        r#"{"mark":"line","y":"a","label":"\u0001"}"#
+    ]
+    for item in bad {
+        let options = "{\"type\":\"layers\",\"layers\":[$item]}"
+        let c = parse_request(options, "x,a\nA,5")
+        assert !c.error.is_empty() && c.series.is_empty()
+    }
+}
+
+test "layer limits and incompatibilities produce errors without partial data" {
+    let bad: Vec<str> = [
+        r#"{"type":"layers"}"#, r#"{"type":"layers","layers":[]}"#, r#"{"type":"layers","layers":{}}"#,
+        r#"{"type":"layers","layers":[1,2,3,4,5,6,7,8,9]}"#,
+        r#"{"layers":[{"mark":"point","y":"a"}]}"#, r#"{"columns":2}"#, r#"{"scale":"linear"}"#,
+        r#"{"type":"line","facet":["N"]}"#
+    ]
+    for options in bad { assert !parse_request(options, "x,a\nA,5").error.is_empty() }
+    let more: Vec<str> = [
+        r#""facet":[] "#, r#""facet":["N","S"]"#, r#""facet":[" "]"#, r#""facet":[1]"#,
+        r#""columns":0"#, r#""columns":5"#, r#""columns":1.5"#,
+        r#""scale":"log","zero":true"#, r#""scale":"pow""#,
+        r#""compact":true"#, r#""highlight":0"#, r#""reference":1"#,
+        r#""annotations":[{"row":0,"text":"Pin"}]"#
+    ]
+    for extra in more {
+        let options = "{\"type\":\"layers\",\"layers\":[{\"mark\":\"point\",\"y\":\"a\"}],$extra}"
+        assert !parse_request(options,"x,a\nA,5").error.is_empty()
+    }
+    let duplicates = r#"{"type":"layers","categories":["A"],"series":[{"name":"a","values":[5]},{"name":"a","values":[7]}],"layers":[{"mark":"point","y":"a"}]}"#
+    assert parse_json(duplicates).error.contains("Duplicate")
+}
+
+test "layer validator protects typed inputs and facet count" {
+    let spec = Spec {kind:"layers",layers:[Layer {mark:"line",y:"a"}]}
+    let c = Chart {spec,series:[Series {name:"a"}]}
+    for i in 0..12 {
+        c.categories.push("x")
+        c.series[0].values.push(i.to_f64()+1.0)
+        c.spec.facet.push("Panel $i")
+    }
+    assert grammar_input_error(c) == ""
+    c.spec.facet[11] = "Panel 0"
+    assert grammar_input_error(c) == ""
+    c.spec.facet[11] = "Panel 11"
+    c.categories.push("x")
+    c.series[0].values.push(13.0)
+    c.spec.facet.push("Panel 12")
+    assert grammar_input_error(c).contains("12")
+    c.spec.facet = []
+    c.spec.scale = "log"
+    c.spec.layers[0].mark = "area"
+    assert grammar_input_error(c).contains("log")
+    c.spec.layers[0].mark = "rule"
+    c.spec.layers[0].y = ""
+    c.spec.layers[0].value = .Some(0.0)
+    assert grammar_input_error(c).contains("Log")
+    c.spec.scale = "linear"
+    c.spec.layers[0] = Layer {mark:"bar",y:"a"}
+    c.xs = [0.0]
+    assert grammar_input_error(c).contains("row")
+    c.xs = Vec.filled<f64>(13,1.0)
+    assert grammar_input_error(c).contains("xs")
+}
+
+test "named transforms are available for each statistic" {
+    for stat in ["identity","mean","median","regression","rolling","change","cumulative"] {
+        let options = "{\"type\":\"layers\",\"layers\":[{\"mark\":\"line\",\"y\":\"a\",\"stat\":\"$stat\"}]}"
+        let c = parse_request(options,"x,a\nA,1\nB,2\nC,3")
+        assert c.error == "" && c.spec.layers[0].stat == stat
+    }
+}
+
+test "recipe input permits implicit layers and validates overlays" {
+    let csv = "x,a,b\n1,2,3\n2,3,4"
+    for recipe in ["line","area","bar","stacked","horizontal","scatter","slope","dot","difference","dumbbell"] {
+        let options = "{\"type\":\"layers\",\"recipe\":\"$recipe\"}"
+        let c = parse_request(options,csv)
+        assert c.error == "" && c.spec.recipe == recipe && c.spec.layers.is_empty()
+        if recipe == "scatter" { assert c.xs[0] == 1.0 }
+    }
+    let bad: Vec<str> = [
+        r#"{"recipe":"line"}"#, r#"{"type":"layers","recipe":""}"#,
+        r#"{"type":"layers","recipe":"layers"}"#, r#"{"type":"layers","recipe":"other"}"#,
+        r#"{"type":"layers","recipe":"horizontal","layers":[{"mark":"line","y":"a"}]}"#,
+        r#"{"type":"layers","recipe":"dot","layers":[{"mark":"bar","y":"a"}]}"#,
+        r#"{"type":"layers","recipe":"stacked","scale":"log"}"#
+    ]
+    for options in bad { assert !parse_request(options,csv).error.is_empty() }
+    let c = parse_request(r#"{"type":"layers","recipe":"dumbbell","y":"a"}"#,csv)
+    assert c.error.contains("two series")
+    let options = "{\"type\":\"layers\",\"recipe\":\"line\",\"layers\":["
+    options.push(std.text.repeat("{\"mark\":\"point\",\"y\":\"a\"},", 6))
+    options.push("{\"mark\":\"point\",\"y\":\"a\"}]}")
+    assert parse_request(options,csv).error.contains("8")
+}
+
+test "size binds a shared named data column on point layers only" {
+    let csv = "Area,Time,Count,Volume\nN,1,7,10\nS,2,9,20"
+    let options = r#"{"type":"layers","facetBy":"Area","numericX":true,
+        "layers":[{"mark":"point","y":"Count","size":"Volume"},
+        {"mark":"line","y":"Count"},{"mark":"point","y":"Count","size":"Volume"}]}"#
+    let c = parse_request(options,csv)
+    assert c.error == "" && c.spec.layers[0].size == "Volume"
+    assert c.xs == [1.0,2.0] && c.spec.facet == ["N","S"]
+    assert c.series.len() == 2 && c.series[1].name == "Volume"
+    c.spec.layers[2].size = "Count"
+    assert grammar_input_error(c).contains("same size")
+    c.spec.layers[2].size = "Missing"
+    assert grammar_input_error(c).contains("Unknown size")
+    c.spec.layers[2] = Layer {mark:"line",y:"Count",size:"Volume"}
+    assert grammar_input_error(c).contains("Only point")
+    let bad = r#"{"type":"layers","layers":[{"mark":"point","y":"Count","size":""}]}"#
+    assert parse_request(bad,"Time,Count\n1,7").error.contains("size")
+}

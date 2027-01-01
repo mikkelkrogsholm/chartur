@@ -1,0 +1,41 @@
+namespace chartur
+
+// Circle area is proportional to the source measurement. The square root
+// is essential here because SVG takes a radius, not an area.
+fn bubble_radius(width: f64) -> f64 {
+    std.f64.clamp(width/72.0,9.0,15.0)
+}
+
+fn size_guide(mut svg: str, c: Chart, p: Palette, mut f: Frame, channel: str, peak: f64, r: f64) {
+    let font = f.font
+    let x = f.pad
+    let w = c.spec.width.to_f64()
+    let y = f.top+r*0.25
+    let unit = if c.spec.locale == "da" { "Areal" } else { "Area" }
+    let text = "$unit · $channel"
+    let labels: Vec<str> = []
+    let room = w-2.0*x
+    for v in [peak*0.25,peak] {
+        let label = display_number(v,std.f64.max(1e-12,v/10000.0),c.spec.locale=="da")
+        room -= text_width(label,font)+font*1.5
+        labels.push(move label)
+    }
+    room -= r*3.0
+    if room < font*4.5 {
+        f.warnings.push("Size guide could not fit at this width.")
+        return
+    }
+    let shown = category_fit(text,font,room)
+    if shown != text { f.warnings.push("Shortened size guide.") }
+    write_text(mut svg,"size-title",x,y+font*0.34,font,p.ink,"start",700,shown,"")
+    x += text_width(shown,font)
+    for i in 0..2 {
+        let radius = if i == 0 { r*0.5 } else { r }
+        x += font+radius
+        svg.push("<circle data-size-key=\"$i\" cx=\"${px(x)}\" cy=\"${px(y)}\" r=\"${px(radius)}\" stroke=\"${p.muted}\" stroke-width=\"1.25\" fill=\"none\"/>")
+        x += radius+font*0.5
+        write_text(mut svg,"size-key",x,y+font*0.34,font,p.ink,"start",400,labels[i],"")
+        x += text_width(labels[i],font)
+    }
+    f.top = y+2.0*r+font
+}
