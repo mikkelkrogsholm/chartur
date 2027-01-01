@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Design charts from CSV or JSON in your browser. Export SVG, PNG and editable chart files. Chartur runs locally using Blood and WebAssembly.">
+<title>Chartur Studio</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <h1>
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path fill="currentColor" d="M1 15h6v15H1zM9 8h6v22H9zM17 13h6v17h-6zM25 2h6v28h-6z"/>
+    </svg>
+    Chartur <span>Studio</span>
+  </h1>
+  <div class="history">
+    <button class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" disabled><i data-icon="undo"></i></button>
+    <button class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl or ⌘ Shift Z)" disabled><i data-icon="redo"></i></button>
+  </div>
+  <button class="mobile icon" id="browseMobile" title="Browse examples" aria-label="Browse examples"><i data-icon="grid"></i></button>
+  <input id="file" type="file" accept=".json,.csv,.tsv,.txt,text/csv,text/tab-separated-values,application/json" hidden>
+  <button id="open" aria-label="Open file" title="Open CSV or JSON"><i data-icon="folder"></i><span>Open file</span></button>
+  <div class="export">
+    <button class="primary" id="export" aria-expanded="false" aria-controls="formats" disabled>
+      <i data-icon="download"></i>Export<i data-icon="down"></i>
+    </button>
+    <div id="formats" hidden>
+      <button data-save="svg"><i data-icon="vector"></i><span>SVG<small>Scalable vector graphic</small></span></button>
+      <button data-save="png"><i data-icon="image"></i><span>PNG<small id="pngSize"></small></span></button>
+      <button data-save="html"><i data-icon="window"></i><span>Responsive HTML<small>Offline chart and data table</small></span></button>
+      <button data-save="json"><i data-icon="code"></i><span>JSON<small>Editable chart and data</small></span></button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="workspace" aria-label="Chart workspace">
+    <div class="stage">
+      <div class="canvas" id="canvas">
+        <div id="chart"></div>
+        <div id="problem" hidden>
+          <i data-icon="warning"></i>
+          <h2>Check your chart</h2>
+          <p id="reason" role="alert"></p>
+          <button id="edit">Edit data</button>
+          <button id="tryExample" hidden></button>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="size" title="Change dimensions"></button>
+        <button id="stats" title="Inspect chart"></button>
+        <button id="warnings" title="Review chart warnings" hidden><i data-icon="warning"></i><span></span></button>
+        <button id="annotate" aria-label="Annotate chart" title="Add a note to a data point" disabled><i data-icon="annotate"></i><span>Annotate</span></button>
+        <button id="expand" class="icon" aria-label="Expand preview" title="Expand preview" disabled><i data-icon="expand"></i></button>
+      </div>
+    </div>
+    <section class="collection" aria-label="Chart examples">
+      <div class="row"><h2>Examples</h2>
+        <button id="browse">View all<i data-icon="grid"></i></button>
+        <button class="icon" id="prev" aria-label="Previous examples"><i data-icon="left"></i></button>
+        <button class="icon" id="next" aria-label="Next examples"><i data-icon="right"></i></button>
+      </div>
+      <div id="strip"></div>
+    </section>
+  </section>
+  <aside aria-label="Chart editor">
+    <nav aria-label="Editor panels">
+      <button data-panel="design" aria-pressed="true"><i data-icon="design"></i>Design</button>
+      <button data-panel="data" aria-pressed="false"><i data-icon="table"></i>Data</button>
+      <button data-panel="inspect" aria-pressed="false"><i data-icon="inspect"></i>Inspect</button>
+    </nav>
+    <section id="design" aria-label="Design">
+      <div class="controls">
+        <h2>Chart type</h2>
+        <div id="types" role="group" aria-label="Chart type"></div>
+        <h2>Theme</h2>
+        <div id="themes" role="group" aria-label="Theme"></div>
+      </div>
+      <div class="controls">
+        <h2>Text</h2>
+        <label>Title<input data-field="title" placeholder="Chart title"></label>
+        <label>Subtitle<textarea data-field="subtitle" rows="2" placeholder="What does the chart show?"></textarea></label>
+        <div class="pair">
+          <label>Source<input data-field="source" placeholder="Data source"></label>
+          <label>Footnote<input data-field="note" placeholder="Optional"></label>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="row"><h2>Annotations</h2><button class="secondary" id="addNote">Add note</button></div>
+        <div id="notes"></div>
+        <p id="noteHint">Click a point on the chart to add a note.</p>
+        <div class="pair">
+          <label>Reference value<input data-field="reference" type="number" step="any" placeholder="None"></label>
+          <label>Reference label<input data-field="referenceLabel" placeholder="e.g. Target"></label>
+        </div>
+      </div>
+      <div class="controls">
+        <h2>Axes and values</h2>
+        <div class="pair">
+          <label>X-axis title<input data-field="xLabel" placeholder="Optional"></label>
+          <label>Y-axis title<input data-field="yLabel" placeholder="Optional"></label>
+        </div>
+        <div class="pair">
+          <label>Prefix<input data-field="prefix" placeholder="e.g. $"></label>
+          <label>Suffix<input data-field="unit" placeholder="e.g. %"></label>
+        </div>
+        <div class="pair">
+          <label>Number format<select data-field="locale"><option value="en">English</option><option value="da">Danish</option></select></label>
+          <label>Highlight row<input data-field="highlight" type="number" min="1" placeholder="None"></label>
+        </div>
+        <label class="toggle"><input data-field="labels" type="checkbox">Show labels</label>
+        <label class="toggle"><input data-field="zero" type="checkbox">Include zero on the axis</label>
+        <label id="compact" class="toggle" title="Reduce the number of vertices in dense lines while keeping local high and low values."><input data-field="compact" type="checkbox">Simplify dense lines</label>
+      </div>
+      <div class="controls">
+        <h2>Dimensions</h2>
+        <div class="pair">
+          <label>Width (px)<input data-field="width" type="number" min="320" max="2400"></label>
+          <label>Height (px)<input data-field="height" type="number" min="320" max="1600"></label>
+        </div>
+      </div>
+    </section>
+    <section id="data" aria-label="Data" hidden>
+      <div class="controls">
+        <div class="row"><h2>Chart data</h2><button class="secondary" id="import"><i data-icon="folder"></i>Open file</button></div>
+        <p>Paste a table with headers or a Chartur JSON file. Your data stays in this browser.</p>
+        <div class="row"><label for="raw" id="format"></label><button id="convert" hidden></button><button id="selectAll">Select all</button></div>
+        <textarea id="raw" rows="14" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" placeholder="Month,East,West&#10;Jan,14,32&#10;Feb,17,26"></textarea>
+        <div id="columns">
+          <label>Category or X column<input id="x" placeholder="First column"></label>
+          <label>Value columns<input id="y" placeholder="All other columns"></label>
+          <p>Use column names from the header. Separate multiple value columns with commas.</p>
+        </div>
+        <p id="dataHint"></p>
+        <p id="dataError" hidden></p>
+      </div>
+    </section>
+    <section id="inspect" aria-label="Inspection" hidden>
+      <div class="controls">
+        <h2>Render report</h2>
+        <p id="inspectionError" hidden></p>
+        <div id="fitPlan" hidden>
+          <strong>Label fit</strong>
+          <p id="fitSummary" role="status"></p>
+          <button id="compareSizes">Compare larger sizes</button>
+          <button id="applySize" class="primary" hidden></button>
+        </div>
+        <ul id="messages"></ul>
+        <dl id="report"></dl>
+      </div>
+      <div class="controls">
+        <h2>Chart JSON</h2>
+        <textarea id="spec" aria-label="Chart JSON" readonly rows="12" spellcheck="false"></textarea>
+        <p>Save the chart as JSON to reopen it here with its data and design settings.</p>
+      </div>
+    </section>
+  </aside>
+</main>
+<div id="tip" hidden></div>
+<dialog id="annotation" aria-labelledby="noteTitle">
+  <form id="noteForm">
+    <div class="row"><h2 id="noteTitle">Add note</h2>
+      <button type="button" class="icon" aria-label="Close note" data-close><i data-icon="close"></i></button>
+    </div>
+    <div class="pair">
+      <label>Row<input id="noteRow" type="number" min="1" required></label>
+      <label>Series<select id="noteSeries"></select></label>
+    </div>
+    <p id="noteValue"></p>
+    <label>Note text<input id="noteText" required maxlength="180" placeholder="What changed here?" autofocus></label>
+    <div class="row">
+      <button type="button" id="removeNote">Delete note</button>
+      <button type="button" data-close>Cancel</button>
+      <button type="submit" class="primary" id="saveNote">Save note</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+  <div class="row"><h2 id="galleryTitle">Examples</h2>
+    <button class="icon" aria-label="Close examples" data-close><i data-icon="close"></i></button>
+  </div>
+  <p>Each chart uses illustrative data. Choose one to edit it.</p>
+  <div id="grid"></div>
+</dialog>
+<dialog id="large" aria-label="Expanded chart preview">
+  <div class="row">
+    <button id="zoom" aria-pressed="false">Actual size</button>
+    <button class="icon" aria-label="Close preview" data-close><i data-icon="close"></i></button>
+  </div>
+  <div id="scroll"><div id="proof"></div></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Chartur Studio needs JavaScript and WebAssembly enabled to draw charts locally.</noscript>
+<script>/* APP */</script>
+</body>
+</html>

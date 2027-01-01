@@ -1,0 +1,7 @@
+Package {
+    name: "chartdemo"
+    version: "0.1.0"
+    caps: [.Stdio, .Env]
+    entry: "chartdemo.main"
+    deps: [Dep { name: "chartur", source: .Path { path: "chartur" } }]
+}

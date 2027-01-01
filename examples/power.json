@@ -1,0 +1,18 @@
+{
+  "type": "difference",
+  "title": "Solar output peaks at 14:00",
+  "subtitle": "Hourly readings from a small workshop",
+  "xLabel": "Time of day",
+  "yLabel": "Power (kW)",
+  "theme": "nordic",
+  "source": "Illustrative data",
+  "zero": true,
+  "categories": ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00"],
+  "series": [
+    { "name": "Solar", "values": [0.2, 1.4, 3.8, 4.1, 2.4, 0.3] },
+    { "name": "Demand", "values": [1.1, 2.4, 2.9, 2.1, 2.0, 1.8] }
+  ],
+  "annotations": [
+    { "row": 3, "series": 0, "text": "2 kW surplus" }
+  ]
+}

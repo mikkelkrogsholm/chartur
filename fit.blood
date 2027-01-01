@@ -1,0 +1,72 @@
+namespace chartur
+
+// Compare actual renderings in priority order, with no synthetic quality score.
+// The original is considered first and retained on an exact tie.
+priv fn more_complete(a: Coverage, b: Coverage) -> bool {
+    if a.placed != b.placed { return a.placed > b.placed }
+    if a.missing_reference_label != b.missing_reference_label { return !a.missing_reference_label }
+    if a.shortened != b.shortened { return a.shortened < b.shortened }
+    if a.skipped_ticks != b.skipped_ticks { return a.skipped_ticks < b.skipped_ticks }
+    if a.full != b.full { return a.full > b.full }
+    if a.shown != b.shown { return a.shown > b.shown }
+    a.skipped_values < b.skipped_values
+}
+
+fn complete(c: Coverage, annotations: u64) -> bool {
+    c.placed == annotations && !c.missing_reference_label && c.shortened == 0 &&
+        c.skipped_ticks == 0 && c.full == c.possible && c.skipped_values == 0
+}
+
+pub struct Plan {
+    pub report: str = ""
+    pub error: str = ""
+    pub width: u64 = 0
+    pub height: u64 = 0
+}
+
+// Prefer preserving width for an existing column. Never change chart type,
+// data, order, units or visible text to improve a result.
+pub fn fit(chart: Chart) -> Plan {
+    let invalid = valid_chart(chart)
+    if !invalid.is_empty() { return Plan {error:invalid} }
+    let w = chart.spec.width
+    let h = chart.spec.height
+    let best = Coverage {}
+    let plan = Plan {}
+    let copy = chart.clone()
+    let candidates = "["
+    let widths = [w,w,480u64,680,960,1200,1600,2400]
+    let heights = [h,std.num.min(1600u64,h+200),480,520,560,680,900,1600]
+    let attempts = 0u64
+    for i in 0..widths.len() {
+        let width = widths[i]
+        let height = heights[i]
+        if width < w || height < h { continue }
+        let duplicate = false
+        for j in 0..i {
+            if width == widths[j] && height == heights[j] { duplicate = true }
+        }
+        if duplicate { continue }
+        copy.spec.width = width
+        copy.spec.height = height
+        let result = render(copy)
+        if attempts != 0 { candidates.push(",") }
+        attempts += 1
+        if !result.error.is_empty() {
+            candidates.push("{\"width\":$width,\"height\":$height,\"error\":${std.json.encode(result.error)}}")
+            continue
+        }
+        candidates.push(result.report)
+        if plan.width == 0 || more_complete(result.coverage,best) {
+            plan.width = width
+            plan.height = height
+            best = result.coverage
+        }
+        if complete(best,chart.spec.annotations.len()) { break }
+    }
+    if plan.width == 0 { return Plan {error:"No tested layout fits. Shorten text or reduce the series count."} }
+    candidates.push("]")
+    let kept = complete(best,chart.spec.annotations.len())
+    plan.report = "{\"recommended\":{\"width\":${plan.width},\"height\":${plan.height}},\"fullCoverage\":$kept,\"candidates\":$candidates}"
+    plan
+}

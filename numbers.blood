@@ -1,0 +1,124 @@
+namespace chartur
+
+// Round geometry once at the SVG boundary, independently of locale.
+fn fixed_decimal(value: f64, places: u64) -> str {
+    let factor = 1u64
+    for _i in 0..places { factor *= 10 }
+    if std.f64.abs(value)*factor.to_f64() > 9e18 { return std.json.encode(value) }
+    let raw = std.f64.round(std.f64.abs(value)*factor.to_f64()).to_u64()
+    let text = if value < 0.0 && raw > 0 { "-"} else { "" }
+    std.text.push_u64(mut text,raw/factor)
+    let rest = raw%factor
+    if rest != 0 {
+        text.push(".")
+        while factor > 1 && rest > 0 {
+            factor /= 10
+            std.text.push_u64(mut text,rest/factor)
+            rest = rest%factor
+        }
+    }
+    move text
+}
+
+fn px(value: f64) -> str { fixed_decimal(value,2) }
+
+fn digits(step: f64) -> u64 {
+    let n = 0u64
+    let s = step
+    while n < 9 && (s < 0.9999999 || std.f64.abs(s-std.f64.round(s)) > 0.0000001) {
+        n += 1
+        s *= 10.0
+    }
+    n
+}
+
+fn display_number(value: f64, step: f64, da: bool) -> str {
+    let size = std.f64.abs(value)
+    if size > 0.0 && step < 1e-8*size {
+        let precise = std.json.encode(value)
+        if da { return precise.replace(".",",") }
+        return move precise
+    }
+    let scale = 1.0f64
+    let suffix = ""
+    if size >= 1000000000.0 && step >= 100000.0 {
+        scale = 1000000000.0
+        suffix = if da { " mia." } else { "B" }
+    } else if size >= 1000000.0 && step >= 100.0 {
+        scale = 1000000.0
+        suffix = if da { " mio." } else { "M" }
+    } else if size >= 10000.0 && step >= 1.0 {
+        scale = 1000.0
+        suffix = if da { " t." } else { "k" }
+    }
+    let s = if size > 0.0 && (size < 0.00001 || step < 1e-9) {
+        let exponent = std.f64.floor(std.f64.log10(size))
+        let divisor = std.f64.pow(10.0,exponent)
+        let mantissa = fixed_decimal(value/divisor, std.num.min(digits(step/divisor),9u64))
+        "${mantissa}e${exponent.to_i64()}"
+    } else {
+        fixed_decimal(value/scale,std.num.min(digits(step/scale),9u64))
+    }
+    if da { s = s.replace(".",",") }
+    s.push(suffix)
+    move s
+}
+
+struct Axis {
+    lo: f64
+    hi: f64
+    step: f64
+    ticks: Vec<f64>
+}
+
+fn axis_of(low: f64, high: f64, intervals: u64, zero: bool) -> Axis {
+    let a = if zero { std.f64.min(0.0,low) } else { low }
+    let b = if zero { std.f64.max(0.0,high) } else { high }
+    if a == b {
+        if a == 0.0 { b = 1.0 }
+        else {
+            let pad = std.f64.abs(a)*0.1
+            a -= pad
+            b += pad
+        }
+    }
+    // Give near-identical samples enough headroom for distinct IEEE-754 ticks.
+    let magnitude = std.f64.max(std.f64.abs(a),std.f64.abs(b))
+    if b-a < magnitude*3e-15 && magnitude > 1e-290 {
+        a -= magnitude*5e-15
+        b += magnitude*5e-15
+    }
+    let ideal = (b-a)/intervals.to_f64()
+    if ideal < 1e-290 { return Axis {lo:0.0,hi:0.0,step:0.0,ticks:[]} }
+    let decade = std.f64.pow(10.0,std.f64.floor(std.f64.log10(ideal)))
+    let step = decade*10.0
+    for choice in [1.0f64,2.0,2.5,5.0,10.0] {
+        if choice * decade >= ideal * 0.93 {
+            step = choice*decade
+            break
+        }
+    }
+    let lo = std.f64.floor(a/step+1e-10)
+    let hi = std.f64.ceil(b/step-1e-10)
+    let ticks: Vec<f64> = []
+    for i in 0..20 {
+        let v = lo+i.to_f64()
+        if v > hi { break }
+        ticks.push(if v == 0.0 { 0.0 } else { v*step })
+    }
+    Axis {lo:std.f64.min(a,lo*step),hi:std.f64.max(b,hi*step),step:step,ticks:move ticks}
+}
+
+test "axis and decimal rounding" {
+    assert px(-2.276) == "-2.28"
+    assert display_number(1500000.0,500000.0,true) == "1,5 mio."
+    let a = axis_of(-5.3,25.0,6,true)
+    assert a.lo <= -5.3 && a.hi >= 25.0
+}
+
+fn exact_number(v: f64, da: bool) -> str {
+    let n = std.json.encode(v)
+    if n.ends_with(".0") { n = n[0..n.len()-2].clone() }
+    if da { n = n.replace(".",",") }
+    n
+}

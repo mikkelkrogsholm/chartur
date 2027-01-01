@@ -1,0 +1,327 @@
+namespace chartur
+
+struct Layout {
+    w: f64
+    h: f64
+    pad: f64
+    font: f64
+    left: f64
+    top: f64
+    right: f64
+    bottom: f64
+    axis: Axis
+    x_axis: Axis
+    sideways: bool
+    direct: bool
+    stagger: bool = false
+    category_cap: f64 = 0.0
+    warnings: Vec<str> = []
+}
+
+fn reject(s: str) -> Output { Output {error:s.clone()} }
+
+fn has_type(kind: str) -> bool {
+    for name in ["line","area","bar","stacked","horizontal","scatter","slope","dot","dumbbell","difference"] {
+        if kind == name { return true }
+    }
+    false
+}
+
+fn valid_chart(chart: Chart) -> str {
+    let s = chart.spec
+    let rows = chart.categories.len()
+    if !chart.error.is_empty() { return chart.error.clone() }
+    if !has_type(s.kind) { return "Unknown type. Use line, area, bar, stacked, horizontal, scatter, slope, dot, dumbbell or difference." }
+    if s.width < 320 || s.width > 2400 || s.height < 320 || s.height > 1600 { return "Width must be 320–2400 and height 320–1600." }
+    if s.theme != "paper" && s.theme != "night" && s.theme != "nordic" && s.theme != "ink" && s.theme != "bold" { return "Unknown theme. Use paper, night, nordic, ink or bold." }
+    if s.locale != "da" && s.locale != "en" { return "Locale must be en or da." }
+    if rows == 0 || rows > 10000 || chart.series.len() == 0 || chart.series.len() > 8 { return "Use 1–10000 rows and 1–8 series." }
+    if s.kind == "slope" && rows != 2 { return "Slope requires exactly two rows." }
+    if s.kind == "difference" && chart.series.len() != 2 { return "Difference requires exactly two series." }
+    if s.kind == "dumbbell" && chart.series.len() != 2 { return "Dumbbell requires exactly two series." }
+    if s.compact && s.kind != "line" && s.kind != "area" { return "Compact rendering requires line or area." }
+    if s.highlight < -1 || s.highlight >= rows.to_i32() { return "The highlighted row is outside the dataset." }
+    if s.kind == "scatter" && chart.xs.len() != rows { return "Scatter requires a numeric x value per row." }
+    if !safe_text(s.title) || !safe_text(s.subtitle) || !safe_text(s.source) || !safe_text(s.note) || !safe_text(s.prefix) || !safe_text(s.unit) {
+        return "Text contains an invalid XML character."
+    }
+    if !safe_text(s.x_label) || !safe_text(s.y_label) || !safe_text(s.reference_label) {
+        return "Invalid axis or reference text."
+    }
+    if s.reference is .Some(v) {
+        if !std.f64.is_finite(v) || std.f64.abs(v) > 1e12 { return "Invalid reference value." }
+    } else if !s.reference_label.is_empty() { return "Provide a reference value for the reference label." }
+    if s.annotations.len() > 8 { return "Use at most eight annotations." }
+    for a in s.annotations {
+        if a.series >= chart.series.len() || a.row >= rows { return "Annotation outside the dataset." }
+        if !safe_text(a.text) || a.text.trim().is_empty() || a.text.len() > 180 { return "Invalid annotation text." }
+    }
+    if s.unit.len() > 64 || s.prefix.len() > 64 { return "Keep unit and prefix within 64 bytes each." }
+    for name in chart.categories { if !safe_text(name) { return "Invalid category text." } }
+    for x in chart.xs {
+        if !std.f64.is_finite(x) || std.f64.abs(x) > 1e12 { return "Invalid scatter x value." }
+    }
+    let count = 0u64
+    for series in chart.series {
+        if !safe_text(series.name) { return "Invalid series name." }
+        if series.values.len() != rows || (series.valid.len() != 0 && series.valid.len() != rows) { return "Every series must have the same number of rows." }
+        for i in 0..rows {
+            if valid_at(series,i) {
+                let v = series.values[i]
+                if !std.f64.is_finite(v) || std.f64.abs(v) > 1e12 { return "Invalid number." }
+                count += 1
+            }
+        }
+    }
+    if count == 0 { return "No numeric observations to plot." }
+    ""
+}
+
+fn valid_at(series: Series, row: u64) -> bool {
+    series.valid.is_empty() || series.valid[row]
+}
+
+fn detached_unit(s: Spec) -> bool {
+    text_width(s.unit,12.0)+text_width(s.prefix,12.0) > s.width.to_f64()*0.15
+}
+
+fn axis_label(s: Spec, value: f64, step: f64) -> str {
+    let v = display_number(value,step,s.locale == "da")
+    if detached_unit(s) { return move v }
+    "${s.prefix}${v}${s.unit}"
+}
+
+fn category_axis(chart: Chart, target: u64) -> Axis {
+    if chart.spec.kind != "scatter" { return axis_of(0.0,1.0,2,true) }
+    let lo = chart.xs[0]
+    let hi = lo
+    for x in chart.xs { lo = std.f64.min(x,lo); hi = std.f64.max(x,hi) }
+    axis_of(lo,hi,target,false)
+}
+
+fn value_axis(chart: Chart, target: u64) -> Axis {
+    let k = chart.spec.kind
+    let lo = 1e18f64
+    let hi = -1e18f64
+    for i in 0..chart.categories.len() {
+        let pos = 0.0f64
+        let neg = 0.0f64
+        for line in chart.series {
+            if !valid_at(line,i) { continue }
+            let v = line.values[i]
+            if k == "stacked" {
+                if v > 0.0 { pos += v } else { neg += v }
+            } else {
+                lo = std.f64.min(lo,v)
+                hi = std.f64.max(hi,v)
+            }
+        }
+        if k == "stacked" {
+            lo = std.f64.min(lo,neg)
+            hi = std.f64.max(hi,pos)
+        }
+    }
+    if chart.spec.reference is .Some(value) {
+        lo = std.f64.min(lo,value)
+        hi = std.f64.max(hi,value)
+    }
+    axis_of(lo,hi,target,chart.spec.zero || k == "bar" || k == "area" || k == "horizontal" || k == "stacked")
+}
+
+fn label_row(mut svg: str, mut issues: Vec<str>, role: str, text: str, pad: f64, y: f64, width: f64, size: f64, ink: str, weight: u64, wrap: bool) -> f64 {
+    if text.is_empty() { return y }
+    let limit = width-2.0*pad
+    let value = text.trim()
+    let h = y
+    if wrap && text_width(value,size) > limit {
+        let cut = 0u64
+        for i in 0..value.len() {
+            if value.byte(i) == 32 {
+                if text_width(value[0..i],size) > limit { break }
+                cut = i
+            }
+        }
+        if cut > 0 {
+            write_text(mut svg,role,pad,h+size,size,ink,"start",weight,value[0..cut],"")
+            h += size*1.32
+            value = value[cut+1..value.len()].trim()
+        }
+    }
+    let cropped = shorten(value,size,limit)
+    if cropped != value { issues.push("Shortened ${role} to fit the requested width.") }
+    write_text(mut svg,role,pad,h+size,size,ink,"start",weight,cropped,"")
+    h+size*1.3
+}
+
+fn legend(chart: Chart, p: Palette, mut svg: str, mut issues: Vec<str>, pad: f64, width: f64, size: f64, y: f64) -> f64 {
+    let n = chart.series.len()
+    let max_columns = std.num.max(1u64,((width-pad*2.0)/86.0).to_u64())
+    let columns = std.num.min(max_columns,n)
+    let rows = (n+columns-1)/columns
+    columns = (n+rows-1)/rows
+    // First try natural label widths. Retain the bounded grid on short
+    // canvases where extra legend rows would take over the plot.
+    let room = width-2.0*pad
+    let cap = room/columns.to_f64()
+    let required = 1u64
+    let cursor = 0.0f64
+    let longest_label = 0.0f64
+    for series in chart.series {
+        let span = text_width(series.name,size)+35.0
+        longest_label = std.f64.max(longest_label,span)
+        if cursor+span > room {
+            required += 1
+            cursor = 0.0
+        }
+        cursor += span
+    }
+    let h = chart.spec.height
+    let extra = if h >= 580 { 3u64 } else if h >= 470 { 1u64 } else { 0u64 }
+    let natural = longest_label <= room && required <= rows+extra
+    if natural { cap = room }
+    let x = pad
+    let top = y+size
+    let clipped = false
+    for i in 0..n {
+        let name = chart.series[i].name
+        let short = category_fit(name,size,cap-35.0)
+        if short != name { clipped = true }
+        let advance = text_width(short,size)+35.0
+        if i > 0 && (if natural { x+advance > width-pad } else { i%columns == 0 }) {
+            top += size*1.65
+            x = pad
+        }
+        let cy = px(top-size*0.32)
+        let k = chart.spec.kind
+        if k == "dumbbell" || k == "dot" || k == "scatter" {
+            let fill: view str = if k == "dumbbell" && i == 0 { p.bg } else { p.colors[i] }
+            svg.push("<circle cx=\"${px(x+7.0)}\" cy=\"$cy\" r=\"4.5\" stroke=\"${p.colors[i]}\" stroke-width=\"2\" fill=\"$fill\"/>")
+        } else if k == "difference" || k == "line" || k == "area" || k == "slope" {
+            let dash = dash_for(chart.spec,i)
+            svg.push("<path d=\"M${px(x)} ${cy}h14\" stroke=\"${p.colors[i]}\" stroke-width=\"3.2\"$dash/>")
+        } else {
+            rule(mut svg,x,top-size*0.32,x+14.0,top-size*0.32,p.colors[i],3.2)
+        }
+        write_text(mut svg,"legend",x+20.0,top,size,p.ink,"start",400,short,"")
+        x += advance
+    }
+    if clipped { issues.push("Shortened one or more legend labels.") }
+    top+size*0.45
+}
+
+fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
+    let s = chart.spec
+    let w = s.width.to_f64()
+    let h = s.height.to_f64()
+    let slim = w < 550.0 || h < 400.0
+    let pad = std.f64.clamp(w*0.043,16.0,58.0)
+    let font = std.f64.clamp(std.f64.min(w/67.0,h/30.0),11.0,17.0)
+    let heading = if slim { 21.0 } else { std.f64.clamp(w/29.0,23.0,42.0) }
+    let n = chart.series.len()
+    let rows = chart.categories.len()
+    let sideways = s.kind == "horizontal" || s.kind == "dot" || s.kind == "dumbbell"
+    let direct = s.labels && (s.kind == "difference" || s.kind == "slope" || s.kind == "line" || s.kind == "area") && n <= 5 && w >= 530.0 && h >= 380.0
+    for line in chart.series {
+        if !valid_at(line,rows-1) || line.name.is_empty() { direct = false }
+    }
+    let issues: Vec<str> = []
+    let y = std.f64.min(pad*0.8,h*0.061)
+    y = label_row(mut svg,mut issues,"title",s.title,pad,y,w,heading,p.ink,700,h >= 380.0)
+    if !s.subtitle.is_empty() {
+        y = label_row(mut svg,mut issues,"subtitle",s.subtitle,pad,y+4.0,w,font*1.12,p.muted,400,h >= 410.0 && n <= 5)
+    }
+    if !direct && (n > 1 || (s.title.is_empty() && !chart.series[0].name.is_empty())) {
+        y = legend(chart,p,mut svg,mut issues,pad,w,font,y+font*0.88)
+    }
+    if !s.y_label.is_empty() {
+        y = label_row(mut svg,mut issues,"y-label",s.y_label,pad,y+font*0.67,w,font,p.ink,700,false)
+    }
+    if detached_unit(s) {
+        let title = "${s.prefix} ${s.unit}"
+        y = label_row(mut svg,mut issues,"unit",title.trim(),pad,y+3.0,w,font,p.ink,700,false)
+    }
+    let top = y+font*1.95
+    let footer = h-std.f64.min(pad*0.72,h*0.052)
+    if !s.source.is_empty() {
+        let prefix = if s.locale == "da" { "Kilde: " } else { "Source: " }
+        footer -= font*1.45
+        let _ = label_row(mut svg,mut issues,"source","${prefix}${s.source}",pad,footer,w,font*0.92,p.muted,400,false)
+    }
+    if !s.note.is_empty() {
+        footer -= font*1.55
+        let _ = label_row(mut svg,mut issues,"note",s.note,pad,footer,w,font*0.95,p.ink,400,false)
+    }
+    if !s.x_label.is_empty() { footer -= font*1.7 }
+    let bottom = footer-font*2.95
+    if direct && bottom-top < n.to_f64()*font*1.65 {
+        direct = false
+        top = legend(chart,p,mut svg,mut issues,pad,w,font,y+font*0.8)+font*1.75
+    }
+    let target = if sideways { (w*0.63/74.0).to_u64() } else { ((bottom-top)/52.0).to_u64() }
+    let axis = value_axis(chart,std.num.clamp(target,2u64,9u64))
+    let max_axis = 0.0f64
+    for tick in axis.ticks {
+        max_axis = std.f64.max(max_axis,text_width(axis_label(s,tick,axis.step),font))
+    }
+    let left = pad+max_axis+13.0
+    let right = w-pad
+    if sideways {
+        let longest = 0.0f64
+        for name in chart.categories { longest = std.f64.max(longest,text_width(name,font)) }
+        left = pad+std.f64.max(std.f64.min(longest,w*0.27)+14.0,max_axis*0.5)
+        right -= max_axis*0.5
+        if n == 1 && s.labels && w > 470.0 { right -= font*1.7 }
+    } else if direct {
+        let max_label = 0.0f64
+        for line in chart.series {
+            max_label = std.f64.max(max_label,text_width(line.name,font))
+        }
+        right -= std.f64.min(w*0.25,max_label+font*5.7)
+
+    }
+    let x_axis = category_axis(chart,std.num.clamp(((right-left)/86.0).to_u64(),2u64,10u64))
+    if s.kind == "scatter" {
+        let start = display_number(x_axis.lo,x_axis.step,s.locale == "da")
+        let end = display_number(x_axis.hi,x_axis.step,s.locale == "da")
+        left = std.f64.max(left,pad+text_width(start,font)*0.5)
+        right -= text_width(end,font)*0.5
+    }
+    if !s.x_label.is_empty() {
+        let label = shorten(s.x_label,font,w-pad*2.0)
+        if label != s.x_label { issues.push("Shortened x axis title.") }
+        write_text(mut svg,"x-label",w*0.5,footer+font*0.74,font,p.ink,"middle",700,label,"")
+    }
+    // Score available category bandwidth before committing the axes. For
+    // moderate density a second label row costs less than losing categories.
+    let stagger = false
+    let label_limit = if rows <= 1 { w-2.0*pad } else { std.f64.min((w-2.0*pad)*0.41,font*30.0) }
+    if !sideways && s.kind != "scatter" && rows >= 2 && rows <= 32 {
+        let edges = s.kind != "bar" && s.kind != "stacked"
+        let steps = if edges { rows-1 } else { rows }
+        let step = (right-left)/steps.to_f64()
+        let max_width = 0.0f64
+        let min_gap = font*0.52
+        let previous = 0.0f64
+        let crowded = false
+        for category in chart.categories {
+            let span = text_width(category,font)
+            if previous != 0.0 && (previous+span)*0.5+min_gap > step { crowded = true }
+            max_width = std.f64.max(max_width,span)
+            previous = span
+        }
+        let end_width = text_width(chart.categories[rows-1],font)
+        let end_pad = if edges { 0.0 } else { step*0.5 }
+        if end_width*0.5 > w-right+end_pad-5.0 && end_width < step*1.6 { crowded = true }
+        let available = (right-left)/(steps.to_f64()+1.0)*2.0-min_gap
+        if crowded && bottom-top > font*9.0 && available >= font*2.35 {
+            stagger = true
+            bottom -= font*1.43
+            label_limit = std.f64.min(label_limit,available)
+            let reserve = std.f64.min(max_width,label_limit)*0.5+4.0
+            let band_pad = if edges { 0.0 } else { available*0.25 }
+            right = std.f64.min(right,w-reserve+band_pad)
+            left = std.f64.max(left,reserve-band_pad)
+        }
+    }
+    Layout {stagger:stagger,category_cap:label_limit,w:w,h:h,pad:pad,font:font,left:left,top:top,right:right,bottom:bottom,axis:move axis,x_axis:move x_axis,sideways:sideways,direct:direct,warnings:move issues}
+}

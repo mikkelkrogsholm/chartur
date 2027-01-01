@@ -1,0 +1,380 @@
+namespace chartur
+
+// The cursor only slices at ASCII delimiters, so UTF-8 code points stay intact.
+priv fn csv_field(csv: str, mut pos: u64, row: u64, mut sep: u8) -> str fails { ChartError } {
+    let start = pos
+    if pos < csv.len() && csv.byte(pos) == '"' {
+        pos += 1
+        let segment = pos
+        let value = ""
+        loop {
+            if pos == csv.len() {
+                fail ChartError { message: "CSV record $row has an unclosed quoted field" }
+            }
+            if csv.byte(pos) != '"' {
+                pos += 1
+                continue
+            }
+            value.push(csv[segment..pos])
+            pos += 1
+            if pos == csv.len() || csv.byte(pos) != '"' { break }
+            value.push("\"")
+            pos += 1
+            segment = pos
+        }
+        if pos < csv.len() && !separator(csv.byte(pos), mut sep) && csv.byte(pos) != '\n' && csv.byte(pos) != '\r' {
+            fail ChartError { message: "Unexpected text after a closing quote in CSV record $row" }
+        }
+        return value
+    }
+    loop {
+        if pos == csv.len() { break }
+        let b = csv.byte(pos)
+        if separator(b, mut sep) || b == '\n' || b == '\r' { break }
+        if b == '"' {
+            fail ChartError { message: "Unexpected quote in CSV record $row" }
+        }
+        pos += 1
+    }
+    let text: view str = csv[start..pos]
+    text.to_owned()
+}
+
+priv fn csv_record(csv: str, mut pos: u64, row: u64, mut sep: u8) -> Vec<str> fails { ChartError } {
+    let fields: Vec<str> = []
+    loop {
+        if pos == csv.len() { return fields }
+        // Ignore truly empty physical lines. A separator still starts a record.
+        let b = csv.byte(pos)
+        if b != '\n' && b != '\r' { break }
+        pos += 1
+    }
+    loop {
+        if fields.len() == 128 {
+            fail ChartError { message: "CSV record $row exceeds 128 columns" }
+        }
+        let field = csv_field(csv, mut pos, row, mut sep)?
+        fields.push(move field)
+        if pos == csv.len() { break }
+        let end = csv.byte(pos)
+        pos += 1
+        if end != sep {
+            if end == '\r' && pos < csv.len() && csv.byte(pos) == '\n' { pos += 1 }
+            break
+        }
+    }
+    fields
+}
+
+priv struct ChartError { message: str }
+
+// The first unquoted separator fixes the dialect for the rest of the file.
+priv fn separator(b: u8, mut sep: u8) -> bool {
+    if sep == 0 && (b == ',' || b == ';' || b == '\t') { sep = b }
+    b == sep && sep != 0
+}
+
+priv fn checked_number(n: f64, raw: [u8], field: str, row: u64) -> f64 fails { ChartError } {
+    if !n.is_finite() || n < -1e12 || n > 1e12 {
+        fail ChartError { message: "Expected a finite number between -1e12 and 1e12 in '$field' at row $row" }
+    }
+    // Distinguish genuine zero (0.0e-500) from underflow (1e-500).
+    if n == 0.0 {
+        for b in raw {
+            if b == 'e' || b == 'E' { break }
+            if b >= '1' && b <= '9' {
+                fail ChartError { message: "Number too small to represent in '$field' at row $row" }
+            }
+        }
+    }
+    n
+}
+
+priv fn csv_number(cell: str, field: str, row: u64, sep: u8) -> f64 fails { ChartError } {
+    let text = if sep != ',' && cell.contains(",") { cell.replace(",", ".") } else { cell.clone() }
+    let n = try { std.num.parse_f64(text)? } catch {
+        std.Malformed { .. } => fail ChartError { message: "Expected a number in '$field' at row $row" }
+    }
+    checked_number(n, text, field, row)?
+}
+
+priv fn column(headers: Vec<str>, name: str) -> u64 fails { ChartError } {
+    for i in 0..headers.len() {
+        if headers[i] == name { return i }
+    }
+    fail ChartError { message: "CSV column '$name' was not found" }
+}
+
+priv fn selected_columns(headers: Vec<str>, x: u64, y: str) -> Vec<u64> fails { ChartError } {
+    if y.is_empty() {
+        return [i for i in 0..headers.len() if i != x]
+    }
+    let sep: u8 = ','
+    let pos = 0u64
+    let names = csv_record(y, mut pos, 1, mut sep)?
+    if pos != y.len() { fail ChartError { message: "Use a comma-separated list of y columns" } }
+    let chosen: Vec<u64> = []
+    for name in names {
+        let i = column(headers, name.trim())?
+        if i == x || chosen.contains(i) {
+            fail ChartError { message: "CSV column '$name' was selected twice" }
+        }
+        chosen.push(i)
+    }
+    chosen
+}
+
+priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
+    if input.len() > 4194304 { fail ChartError { message: "CSV exceeds 4 MiB" } }
+    let pos = if input.starts_with("\u{feff}") { 3u64 } else { 0u64 }
+    let sep = 0u8
+    let headers = csv_record(input, mut pos, 1, mut sep)?
+    if headers.len() < 2 { fail ChartError { message: "Provide CSV headers for x and at least one series" } }
+    let used = Set.new<str>()
+    for h in mut headers {
+        h = h.trim()
+        if h.is_empty() { fail ChartError { message: "CSV column names cannot be empty" } }
+        if !used.insert(h.clone()) { fail ChartError { message: "Duplicate CSV column '$h'" } }
+    }
+    let x = if spec.x.is_empty() { 0u64 } else { column(headers, spec.x.trim())? }
+    let columns = selected_columns(headers, x, spec.y)?
+    if columns.is_empty() || columns.len() > 8 {
+        fail ChartError { message: "Select between 1 and 8 CSV series" }
+    }
+    let chart = Chart { spec: spec.clone() }
+    for i in columns { chart.series.push(Series { name: headers[i].clone() }) }
+    loop {
+        let row = chart.categories.len() + 2
+        let cells = csv_record(input, mut pos, row, mut sep)?
+        if cells.is_empty() { break }
+        if row > 10001 { fail ChartError { message: "CSV exceeds 10000 data rows" } }
+        if cells.len() != headers.len() {
+            fail ChartError { message: "CSV row $row has ${cells.len()} columns, expected ${headers.len()}" }
+        }
+        if cells[x].trim().is_empty() {
+            fail ChartError { message: "Missing x value in CSV row $row" }
+        }
+        chart.categories.push(cells[x].clone())
+        if spec.kind == "scatter" {
+            chart.xs.push(csv_number(cells[x].trim(), headers[x], row, sep)?)
+        }
+        for j in 0..columns.len() {
+            let i = columns[j]
+            let text = cells[i].trim()
+            let valid = !text.is_empty()
+            let n = if valid { csv_number(text, headers[i], row, sep)? } else { 0.0 }
+            chart.series[j].values.push(n)
+            chart.series[j].valid.push(valid)
+        }
+    }
+    if chart.categories.is_empty() { fail ChartError { message: "CSV needs at least one data row" } }
+    check_annotations(chart)?
+    chart
+}
+
+/// Read headered CSV, semicolon-separated or tab-separated data. The first
+/// unquoted delimiter determines the format. Empty y cells become gaps.
+pub fn parse_csv(input: str, spec: Spec) -> Chart {
+    try { read_csv(input, spec)? } catch {
+        ChartError { message } => Chart { spec: spec.clone(), error: message }
+    }
+}
+
+priv fn json_text(value: std.json.DocNode, key: str) -> str fails { ChartError } {
+    let .Some(s) = value.as_str() else { fail ChartError { message: "'$key' must be a string" } }
+    s
+}
+
+priv fn json_size(value: std.json.DocNode, key: str) -> u64 fails { ChartError } {
+    let .Some(n) = value.as_u64() else { fail ChartError { message: "'$key' must be an unsigned integer" } }
+    n
+}
+
+priv fn json_bool(value: std.json.DocNode, key: str) -> bool fails { ChartError } {
+    let .Some(b) = value.as_bool() else { fail ChartError { message: "'$key' must be true or false" } }
+    b
+}
+
+priv fn json_annotations(items: std.json.DocNode) -> Vec<Annotation> fails { ChartError } {
+    if !items.is_array() || items.len() > 8 {
+        fail ChartError { message: "'annotations' must be an array of up to 8 objects" }
+    }
+    let annotations: Vec<Annotation> = []
+    let it = items.elems()
+    while it.next(items) is .Some(item) {
+        if !item.is_object() {
+            fail ChartError { message: "Each annotation must be an object with 'row' and 'text'" }
+        }
+        let annotation = Annotation { row: 0, text: "" }
+        let seen = Set.new<str>()
+        let fields = item.fields()
+        while fields.next(item) is .Some(field) {
+            let key = field.key_str()
+            if !seen.insert(key.clone()) {
+                fail ChartError { message: "Duplicate annotation field '$key'" }
+            }
+            match key {
+                "row" => annotation.row = json_size(field.value, key)?,
+                "series" => annotation.series = json_size(field.value, key)?,
+                "text" => annotation.text = json_text(field.value, key)?,
+                _ => fail ChartError { message: "Unknown annotation field '$key'" },
+            }
+        }
+        if !seen.contains("row") { fail ChartError { message: "Missing annotation 'row'" } }
+        if annotation.text.trim().is_empty() || annotation.text.len() > 180 {
+            fail ChartError { message: "Annotation text must contain 1 to 180 UTF-8 bytes" }
+        }
+        annotations.push(move annotation)
+    }
+    annotations
+}
+
+priv fn check_annotations(chart: Chart) fails { ChartError } {
+    for a in chart.spec.annotations {
+        if a.row >= chart.categories.len() || a.series >= chart.series.len() {
+            fail ChartError { message: "Annotation row ${a.row}, series ${a.series} is outside the data (indices start at 0)" }
+        }
+    }
+}
+
+priv fn json_spec(root: std.json.DocNode, csv: bool) -> Spec fails { ChartError } {
+    if !root.is_object() { fail ChartError { message: "Expected a JSON object with chart settings" } }
+    let spec = Spec {}
+    let seen = Set.new<str>()
+    let it = root.fields()
+    while it.next(root) is .Some(field) {
+        let key = field.key_str()
+        let value = field.value
+        if !seen.insert(key.clone()) { fail ChartError { message: "Duplicate JSON field '$key'" } }
+        match key {
+            "type" => spec.kind = json_text(value, key)?,
+            "theme" => spec.theme = json_text(value, key)?,
+            "title" => spec.title = json_text(value, key)?,
+            "subtitle" => spec.subtitle = json_text(value, key)?,
+            "source" => spec.source = json_text(value, key)?,
+            "note" => spec.note = json_text(value, key)?,
+            "unit" => spec.unit = json_text(value, key)?,
+            "prefix" => spec.prefix = json_text(value, key)?,
+            "locale" => spec.locale = json_text(value, key)?,
+            "xLabel" => spec.x_label = json_text(value, key)?,
+            "yLabel" => spec.y_label = json_text(value, key)?,
+            "annotations" => spec.annotations = json_annotations(value)?,
+            "reference" => spec.reference = .Some(json_number(value, key, 1)?),
+            "referenceLabel" => spec.reference_label = json_text(value, key)?,
+            "width" => spec.width = json_size(value, key)?,
+            "height" => spec.height = json_size(value, key)?,
+            "zero" => spec.zero = json_bool(value, key)?,
+            "compact" => spec.compact = json_bool(value, key)?,
+            "labels" => spec.labels = json_bool(value, key)?,
+            "highlight" => {
+                let n = value.as_i64() ?? -2
+                if n < -1 || n > 2147483647 {
+                    fail ChartError { message: "'highlight' must be -1 or a zero-based integer index" }
+                }
+                spec.highlight = n.to_i32()
+            },
+            "x" if csv => spec.x = json_text(value, key)?,
+            "y" if csv => spec.y = json_text(value, key)?,
+            "categories" | "series" | "xs" if !csv => (),
+            _ => fail ChartError { message: "Unknown chart field '$key'" },
+        }
+    }
+    spec
+}
+
+priv fn json_array(root: std.json.DocNode, key: str, limit: u64) -> std.json.DocNode from { root } fails { ChartError } {
+    let .Some(a) = root.get(key) else { fail ChartError { message: "Missing JSON array '$key'" } }
+    if !a.is_array() || a.len() == 0 || a.len() > limit {
+        fail ChartError { message: "'$key' must be an array with 1 to $limit entries" }
+    }
+    a
+}
+
+priv fn json_number(value: std.json.DocNode, key: str, row: u64) -> f64 fails { ChartError } {
+    let .Some(n) = value.as_f64() else { fail ChartError { message: "Expected a number in '$key' at row $row" } }
+    checked_number(n, value.raw_bytes(), key, row)?
+}
+
+priv fn json_series(item: std.json.DocNode, rows: u64) -> Series fails { ChartError } {
+    if !item.is_object() || item.len() != 2 {
+        fail ChartError { message: "Each series needs exactly 'name' and 'values'" }
+    }
+    let .Some(name) = item.get("name") else { fail ChartError { message: "Missing series name" } }
+    let series = Series { name: json_text(name, "name")? }
+    if series.name.trim().is_empty() { fail ChartError { message: "Series names cannot be empty" } }
+    let values = json_array(item, "values", 10000)?
+    if values.len() != rows {
+        fail ChartError { message: "Series '${series.name}' has ${values.len()} values, expected $rows" }
+    }
+    let it = values.elems()
+    while it.next(values) is .Some(v) {
+        let n = if v.is_null() { 0.0 } else { json_number(v, series.name, series.values.len() + 1)? }
+        series.valid.push(!v.is_null())
+        series.values.push(n)
+    }
+    series
+}
+
+priv fn json_data(root: std.json.DocNode, move spec: Spec) -> Chart fails { ChartError } {
+    let chart = Chart { spec }
+    if chart.spec.kind == "scatter" {
+        let xs = json_array(root, "xs", 10000)?
+        let it = xs.elems()
+        while it.next(xs) is .Some(v) {
+            let n = json_number(v, "xs", chart.xs.len() + 1)?
+            chart.xs.push(n)
+        }
+    } else if root.get("xs").is_some() {
+        fail ChartError { message: "'xs' is only used by scatter charts" }
+    }
+    if chart.spec.kind == "scatter" && root.get("categories").is_none() {
+        for x in chart.xs {
+            let label = ""
+            std.text.push_f64_shortest_compact(mut label, x)
+            chart.categories.push(move label)
+        }
+    } else {
+        let categories = json_array(root, "categories", 10000)?
+        if !chart.xs.is_empty() && categories.len() != chart.xs.len() {
+            fail ChartError { message: "'categories' and 'xs' must have the same length" }
+        }
+        let it = categories.elems()
+        while it.next(categories) is .Some(v) {
+            let label = json_text(v, "categories")?
+            if label.trim().is_empty() { fail ChartError { message: "Category names cannot be empty" } }
+            chart.categories.push(move label)
+        }
+    }
+    let series = json_array(root, "series", 8)?
+    let it = series.elems()
+    while it.next(series) is .Some(v) {
+        let item = json_series(v, chart.categories.len())?
+        chart.series.push(move item)
+    }
+    check_annotations(chart)?
+    chart
+}
+
+priv fn read_request(options: str, csv: str) -> Chart fails { ChartError } {
+    if options.len() + csv.len() > 4194304 { fail ChartError { message: "Chart inputs exceed 4 MiB" } }
+    let start = if options.starts_with("\u{feff}") { 3u64 } else { 0u64 }
+    let text: view str = options[start..]
+    let doc = try { std.json.Doc.parse_with(text, max_depth: 8, surrogates: .Reject)? } catch {
+        std.json.Bad { at, expected, .. } => fail ChartError { message: "Invalid JSON at byte ${at + start}, expected $expected" }
+    }
+    let spec = json_spec(doc.root(), !csv.is_empty())?
+    if csv.is_empty() { return json_data(doc.root(), move spec)? }
+    read_csv(csv, spec)?
+}
+
+/// Pass a complete JSON chart, or a JSON object of options alongside CSV text.
+pub fn parse_request(options: str, csv: str) -> Chart {
+    try { read_request(options, csv)? } catch {
+        ChartError { message } => Chart { spec: Spec {}, error: message }
+    }
+}
+
+/// Read a complete chart. Check Chart.error before using the data.
+pub fn parse_json(input: str) -> Chart {
+    parse_request(input, "")
+}

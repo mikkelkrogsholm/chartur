@@ -1,0 +1,99 @@
+namespace chartur
+
+fn data_json(chart: Chart) -> str {
+    let json = "{\"categories\":${std.json.encode(chart.categories)},\"series\":["
+    for j in 0..chart.series.len() {
+        let series = chart.series[j]
+        if j != 0 { json.push(",") }
+        json.push("{\"name\":${std.json.encode(series.name)},\"values\":[")
+        for i in 0..series.values.len() {
+            if i != 0 { json.push(",") }
+            if valid_at(series,i) { json.push(std.json.encode(series.values[i])) }
+            else { json.push("null") }
+        }
+        json.push("]}")
+    }
+    json.push("]")
+    if chart.spec.kind == "scatter" { json.push(",\"xs\":${std.json.encode(chart.xs)}") }
+    json.push("}")
+    move json
+}
+
+fn result_report(chart: Chart, l: Layout, bytes: u64, placed: u64, issues: Vec<str>, count: u64, omitted: u64, c: Coverage) -> str {
+    let s = chart.spec
+    let rows = chart.categories.len()
+    let n = chart.series.len()
+    let missing = rows*n-count
+    let r = "{\"type\":\"${s.kind}\",\"width\":${s.width},\"height\":${s.height},\"rows\":$rows,\"series\":$n,\"marks\":$count,\"missing\":$missing,\"bytes\":$bytes"
+    r.push(",\"vertices\":${count-omitted},\"omitted\":$omitted")
+    r.push(",\"annotationsPlaced\":$placed")
+    r.push(",\"coverage\":{\"visibleCategories\":${c.shown},\"fullCategories\":${c.full},\"totalCategories\":${c.possible},\"omittedNumericTicks\":${c.skipped_ticks},\"shortenedFields\":${c.shortened},\"omittedValueLabels\":${c.skipped_values},\"missingReferenceLabel\":${c.missing_reference_label}}")
+    r.push(",\"warnings\":${std.json.encode(issues)}")
+    r.push(",\"plot\":{\"x\":${px(l.left)},\"y\":${px(l.top)},\"width\":${px(l.right-l.left)},\"height\":${px(l.bottom-l.top)}}")
+    r.push(",\"domain\":[${std.json.encode(l.axis.lo)},${std.json.encode(l.axis.hi)}],\"ticks\":${std.json.encode(l.axis.ticks)}")
+    if s.kind == "scatter" {
+        r.push(",\"xDomain\":[${std.json.encode(l.x_axis.lo)},${std.json.encode(l.x_axis.hi)}]")
+    }
+    r.push("}")
+    move r
+}
+
+// All file and UI effects belong to callers. The same renderer runs in the
+// native CLI, the WebAssembly module and any Blood program importing Chartur.
+pub fn render(chart: Chart) -> Output {
+    let error = valid_chart(chart)
+    if !error.is_empty() { return reject(error) }
+    let s = chart.spec
+    let p = palette(s.theme)
+    let rows = chart.categories.len()
+    let n = chart.series.len()
+    let name = if s.title.is_empty() { "${s.kind} · ${chart.series[0].name}" } else { s.title.clone() }
+    let count = 0u64
+    let desc = "${s.subtitle} "
+    for line in chart.series {
+        let first = true
+        let min = 1e18f64
+        let max = -1e18f64
+        for i in 0..rows {
+            if valid_at(line,i) {
+                let v = line.values[i]
+                min = std.f64.min(min,v)
+                max = std.f64.max(max,v)
+                count += 1
+                first = false
+            }
+        }
+        if !first {
+            desc.push("${line.name}: ${format_value(s,min)} – ${format_value(s,max)}. ")
+        }
+    }
+    if s.reference is .Some(v) { desc.push("${s.reference_label} ${format_value(s,v)}. ") }
+    for a in s.annotations {
+        if valid_at(chart.series[a.series],a.row) {
+            desc.push("${chart.categories[a.row]}: ${a.text}. ")
+        }
+    }
+    desc.push("${s.note} ${s.source}")
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${s.width}\" height=\"${s.height}\" viewBox=\"0 0 ${s.width} ${s.height}\" role=\"img\" aria-label=\"${escape_xml(name)}\" lang=\"${s.locale}\" font-family=\"Arial, Liberation Sans, sans-serif\">\n"
+    svg.push("<title>${escape_xml(name)}</title><desc>${escape_xml(desc)}</desc>\n")
+    svg.push("<rect width=\"${s.width}\" height=\"${s.height}\" fill=\"${p.bg}\"/>\n")
+    let l = layout(chart,p,mut svg)
+    if l.right-l.left < 80.0 || l.bottom-l.top < 65.0 { return reject("Insufficient plot space. Increase width or height, or shorten labels.") }
+    if !(l.axis.hi > l.axis.lo && l.x_axis.hi > l.x_axis.lo) { return reject("Range too small to represent. Rescale the data.") }
+    let issues: Vec<str> = []
+    for msg in l.warnings { issues.push(msg.clone()) }
+    if count < n*rows { issues.push("Missing observations are shown as gaps.") }
+    let coverage = Coverage {possible:if s.kind == "scatter" { 0u64 } else { rows }}
+    axes(mut svg,chart,l,p,mut coverage,mut issues)
+    let dense = dense_points(chart,l.right-l.left)
+    marks(mut svg,chart,l,p,dense,mut coverage,mut issues)
+    let placed = annotate(mut svg,chart,l,p,dense,mut coverage,mut issues)
+    direct_labels(mut svg,chart,l,p,mut issues)
+    svg.push("</svg>\n")
+    coverage.placed = placed
+    for issue in issues {
+        if issue.starts_with("Shortened") && !issue.contains("category names") { coverage.shortened += 1 }
+    }
+    let report = result_report(chart,l,svg.len(),placed,issues,count,dense.omitted,coverage)
+    Output {svg:move svg,report:move report,coverage:coverage}
+}

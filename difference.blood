@@ -1,0 +1,70 @@
+namespace chartur
+
+// Two piecewise linear series bound a ribbon. Close the ribbon at each
+// crossing so the fill switches precisely where the order changes.
+struct Ribbon {
+    lead: i32 = -1
+    forward: str = ""
+    backward: Vec<str> = []
+}
+
+fn close_ribbon(mut svg: str, mut band: Ribbon, p: Palette) {
+    if band.lead < 0 { return }
+    let id = band.lead.to_u64()
+    let fill = p.colors[id]
+    svg.push("<path data-lead=\"$id\" fill=\"$fill\" fill-opacity=\"0.21\" d=\"")
+    svg.push(band.forward)
+    let n = band.backward.len()
+    for i in 0..n { svg.push(band.backward[n-i-1]) }
+    svg.push("Z\"/>\n")
+    band = Ribbon {}
+}
+
+fn ribbon_step(mut band: Ribbon, x: f64, a: f64, b: f64) {
+    let code = if band.forward.is_empty() { "M" } else { "L" }
+    let X = px(x)
+    band.forward.push("$code$X ${px(a)}")
+    if a != b { band.backward.push("L$X ${px(b)}") }
+}
+
+fn difference_marks(mut svg: str, chart: Chart, l: Layout, p: Palette) {
+    let a = chart.series[0]
+    let b = chart.series[1]
+    let band = Ribbon {}
+    let previous = false
+    for i in 0..chart.categories.len() {
+        if !valid_at(a,i) || !valid_at(b,i) {
+            close_ribbon(mut svg,mut band,p)
+            previous = false
+            continue
+        }
+        if previous {
+            let j = i-1
+            let d0 = a.values[j]-b.values[j]
+            let d1 = a.values[i]-b.values[i]
+            let x0 = category_position(chart,l,j)
+            let x1 = category_position(chart,l,i)
+            let y0 = map_value(l,a.values[j])
+            let y1 = map_value(l,a.values[i])
+            if d0 != 0.0 || d1 != 0.0 {
+                if band.lead < 0 {
+                    band.lead = if d0 > 0.0 || (d0 == 0.0 && d1 > 0.0) { 0 } else { 1 }
+                    ribbon_step(mut band,x0,y0,map_value(l,b.values[j]))
+                }
+                if (d0 < 0.0 && d1 > 0.0) || (d0 > 0.0 && d1 < 0.0) {
+                    let t = d0/(d0-d1)
+                    let x = x0+t*(x1-x0)
+                    let y = y0+t*(y1-y0)
+                    ribbon_step(mut band,x,y,y)
+                    close_ribbon(mut svg,mut band,p)
+                    band.lead = if d1 > 0.0 { 0 } else { 1 }
+                    ribbon_step(mut band,x,y,y)
+                }
+                ribbon_step(mut band,x1,y1,map_value(l,b.values[i]))
+                if d1 == 0.0 { close_ribbon(mut svg,mut band,p) }
+            }
+        }
+        previous = true
+    }
+    close_ribbon(mut svg,mut band,p)
+}

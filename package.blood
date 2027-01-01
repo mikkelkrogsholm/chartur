@@ -1,0 +1,6 @@
+Package {
+ name: "chartur"
+ version: "0.1.0"
+ caps: []
+ ffi: Ffi { symbols: ["chartur_*"] }
+}

@@ -1,0 +1,170 @@
+namespace chartur_cli
+
+priv const HELP: str = r#"Usage
+  chartur render INPUT [-o FILE] [CSV options]
+  chartur inspect INPUT [-o FILE] [CSV options]
+  chartur fit INPUT [-o FILE] [CSV options]   (compare chart dimensions)
+  chartur html INPUT [-o FILE] [CSV options]  (responsive document with table)
+
+Render writes SVG. Inspect writes a JSON report. Both default to stdout.
+Read a .json chart, a CSV or TSV file, or "-" for stdin (4 MiB maximum).
+JSON charts contain their own settings. Errors go to stderr as JSON.
+
+CSV options
+  --x COLUMN     category or scatter x column (default first)
+  --y COLUMNS    comma-separated series names (default all others)
+  --type TYPE    line (default), area, bar, stacked, horizontal, scatter, slope, dot, dumbbell or difference
+  --title TEXT   --subtitle TEXT   --theme NAME    --locale CODE
+  --source TEXT  --note TEXT       --prefix TEXT   --unit TEXT
+  --width N      --height N        --highlight N   --zero   --no-labels   --compact
+  --x-label TEXT --y-label TEXT
+"#
+
+priv struct Problem { message: str }
+priv struct Command {
+    input: str
+    output: str = "-"
+    inspect: bool
+    html: bool = false
+    fit: bool = false
+    spec: chartur.Spec
+    customized: bool = false
+}
+
+priv fn integer(flag: str, text: str) -> u64 fails { Problem } {
+    try { std.num.parse_u64(text)? } catch {
+        _ => fail Problem { message: "$flag requires a non-negative integer" }
+    }
+}
+
+priv fn command(args: Vec<str>) -> Command fails { Problem } {
+    if args.is_empty() || (args[0] != "render" && args[0] != "inspect" && args[0] != "html" && args[0] != "fit") {
+        fail Problem { message: "Expected render, inspect, fit or html. Use --help for usage." }
+    }
+    if args.len() < 2 { fail Problem { message: "Provide an input file or - for stdin" } }
+    let cmd = Command { input: args[1].clone(), inspect: args[0] == "inspect", html: args[0] == "html", fit: args[0] == "fit", spec: chartur.Spec {} }
+    let i = 2u64
+    while i < args.len() {
+        let flag = args[i]
+        i += 1
+        let output = flag == "-o" || flag == "--output"
+        if !output { cmd.customized = true }
+        if flag == "--compact" {
+            cmd.spec.compact = true
+            continue
+        }
+        if flag == "--zero" {
+            cmd.spec.zero = true
+            continue
+        }
+        if flag == "--no-labels" {
+            cmd.spec.labels = false
+            continue
+        }
+        if i >= args.len() { fail Problem { message: "Missing value for $flag" } }
+        let value = args[i]
+        match flag {
+            "-o" | "--output" => cmd.output = value.clone(),
+            "--type" => cmd.spec.kind = value.clone(),
+            "--x" => cmd.spec.x = value.clone(),
+            "--x-label" => cmd.spec.x_label = value.clone(),
+            "--y-label" => cmd.spec.y_label = value.clone(),
+            "--y" => cmd.spec.y = value.clone(),
+            "--title" => cmd.spec.title = value.clone(),
+            "--subtitle" => cmd.spec.subtitle = value.clone(),
+            "--theme" => cmd.spec.theme = value.clone(),
+            "--unit" => cmd.spec.unit = value.clone(),
+            "--prefix" => cmd.spec.prefix = value.clone(),
+            "--locale" => cmd.spec.locale = value.clone(),
+            "--source" => cmd.spec.source = value.clone(),
+            "--note" => cmd.spec.note = value.clone(),
+            "--width" => cmd.spec.width = integer(flag, value)?,
+            "--height" => cmd.spec.height = integer(flag, value)?,
+            "--highlight" => {
+                let n = integer(flag, value)?
+                if n > 2147483647 { fail Problem { message: "--highlight is too large" } }
+                cmd.spec.highlight = n.to_i32()
+            },
+            _ => fail Problem { message: "Unknown option '$flag'" },
+        }
+        i += 1
+    }
+    cmd
+}
+
+priv fn read_input(path: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails { Problem, std.sys.IoError } {
+    let bytes = if path == "-" { std.sys.Stdio.read_all_bytes(4194304)? }
+        else { std.sys.Fs.read_regular_bounded(path, 4194304)? }
+    try { bytes.into_str()? } catch {
+        std.Malformed { at } => fail Problem { message: "Invalid UTF-8 at byte $at in '$path'" }
+    }
+}
+
+priv fn parse(cmd: Command, input: str) -> chartur.Chart fails { Problem } {
+    let json = if cmd.input == "-" {
+        let start = if input.starts_with("\u{feff}") { 3u64 } else { 0u64 }
+        let text: view str = input[start..]
+        text.trim().starts_with("{")
+    }
+        else { std.text.ascii_lower_str(cmd.input).ends_with(".json") }
+    if json {
+        if cmd.customized { fail Problem { message: "Set chart options inside the JSON input" } }
+        return chartur.parse_json(input)
+    }
+    chartur.parse_csv(input, cmd.spec)
+}
+
+priv fn run(args: Vec<str>) needs { std.sys.Stdio, std.sys.Fs } fails { Problem, std.sys.IoError } {
+    if args.is_empty() || args[0] == "--help" || args[0] == "-h" ||
+        (args.len() == 2 && (args[1] == "--help" || args[1] == "-h")) {
+        std.sys.Stdio.write_out(HELP)?
+        return
+    }
+    let cmd = command(args)?
+    let input = read_input(cmd.input)?
+    let chart = parse(cmd, input)?
+    if !chart.error.is_empty() { fail Problem { message: chart.error.clone() } }
+    let content = if cmd.fit {
+        let plan = chartur.fit(chart)
+        if !plan.error.is_empty() { fail Problem { message: plan.error.clone() } }
+        move plan.report
+    } else if cmd.html {
+        let page = chartur.render_page(chart)
+        if !page.error.is_empty() { fail Problem { message: page.error.clone() } }
+        move page.html
+    } else {
+        let result = chartur.render(chart)
+        if !result.error.is_empty() { fail Problem { message: result.error.clone() } }
+        if cmd.inspect { result.report } else { result.svg }
+    }
+    if cmd.output == "-" {
+        std.sys.Stdio.write_out(content)?
+        if !content.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
+    } else {
+        if cmd.input != "-" && std.sys.Fs.exists(cmd.output)? &&
+            std.sys.Fs.resolve(cmd.input)? == std.sys.Fs.resolve(cmd.output)? {
+            fail Problem { message: "Choose an output path different from the input" }
+        }
+        std.sys.write_text(cmd.output, content)?
+    }
+}
+
+priv fn error(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("{\"error\":${std.json.encode(message)}}")
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            run(std.os.args())?
+            0u8
+        } catch {
+            Problem { message } => error(message),
+            std.sys.IoError { path, kind: .NotFound } => error("Path not found: $path"),
+            std.sys.IoError { path, kind: .Denied } => error("Permission denied: $path"),
+            std.sys.IoError { path, kind: .Invalid } => error("Invalid path or input exceeds 4 MiB: $path"),
+            std.sys.IoError { path, .. } => error("I/O failure at $path"),
+        }
+    }
+}

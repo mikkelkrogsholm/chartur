@@ -1,0 +1,202 @@
+namespace chartur
+
+fn dash_for(s: Spec, i: u64) -> str {
+    if s.theme != "ink" || i == 0 { return "" }
+    let patterns = ["","8 5","2 5","11 4 2 4","4 4","14 6","9 3 3 3","1 4"]
+    " stroke-dasharray=\"${patterns[i]}\""
+}
+
+fn point(mut svg: str, i: u64, x: f64, y: f64, radius: f64, color: str, outline: str, alpha: f64) {
+    svg.push("<circle data-row=\"$i\" cx=\"${px(x)}\" cy=\"${px(y)}\" r=\"${px(radius)}\" fill=\"${color}\" fill-opacity=\"${px(alpha)}\" stroke=\"${outline}\" stroke-width=\"1.35\"/>")
+}
+
+fn format_value(s: Spec, v: f64) -> str {
+    let n = exact_number(v,s.locale == "da")
+    "${s.prefix}${n}${s.unit}"
+}
+
+fn path_marks(mut svg: str, chart: Chart, l: Layout, p: Palette, index: u64, fill: bool, dense: Dense) {
+    let series = chart.series[index]
+    let rows = series.values.len()
+    let color = p.colors[index]
+    let base = px(map_value(l,0.0))
+    let open = false
+    let path = ""
+    let points = ""
+    for i in 0..rows {
+        if !valid_at(series,i) { continue }
+        if !dense.keep.is_empty() && !dense.keep[index][i] { continue }
+        let x = category_position(chart,l,i)
+        let y = map_value(l,series.values[i])
+        let X = px(x)
+        let Y = px(y)
+        let end = i+1 == rows || !valid_at(series,i+1)
+        if !open && fill { path.push("M$X $base") }
+        let op = if open || fill { "L" } else { "M" }
+        path.push("$op$X $Y")
+        if end && fill { path.push("L$X ${base}Z") }
+        let focus = chart.spec.highlight == i.to_i32()
+        if !fill && (focus || chart.spec.kind == "slope" || (rows <= 12 && l.right-l.left > rows.to_f64()*18.0) || end || !open) {
+            let r = if focus { 5.75 } else if chart.spec.kind == "slope" { 5.0 } else { 3.65 }
+            point(mut points,i,x,y,r,color,p.bg,1.0)
+        }
+        open = !end
+    }
+    if path.is_empty() { return }
+    if fill {
+        let opacity = if chart.series.len() == 1 { "0.19" } else { "0.12" }
+        svg.push("<path data-area=\"$index\" d=\"$path\" fill=\"$color\" fill-opacity=\"$opacity\"/>\n")
+    } else {
+        let sw = px(std.f64.clamp(l.w/310.0,2.1,3.8))
+        let dash = dash_for(chart.spec,index)
+        svg.push("<path data-line=\"$index\" d=\"$path\" stroke=\"$color\" stroke-width=\"$sw\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"$dash/>\n")
+        svg.push(points)
+    }
+}
+
+fn bar_labels(mut svg: str, s: Spec, l: Layout, p: Palette, value: f64, center: f64, extent: f64, span: f64) -> bool {
+    let size = l.font*0.94
+    let label = if detached_unit(s) { axis_label(s,value,0.0001) } else { format_value(s,value) }
+    let w = text_width(label,size)
+    if l.sideways {
+        if span < size*1.35 { return false }
+        let right = value >= 0.0
+        let x = if right { extent+7.0 } else { extent-7.0 }
+        if (right && x+w > l.w-l.pad*0.5) || (!right && x-w < l.left) { return false }
+        write_text(mut svg,"value",x,center+size*0.34,size,p.ink,if right { "start" } else { "end" },700,label,"")
+    } else {
+        if span < w+6.0 { return false }
+        let y = if value >= 0.0 { extent-7.0 } else { extent+size+5.0 }
+        if y > l.bottom+1.0 || y < l.top-size*0.8 { return false }
+        write_text(mut svg,"value",center,y,size,p.ink,"middle",700,label,"")
+    }
+    true
+}
+
+fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut coverage: Coverage, mut issues: Vec<str>) {
+    let s = chart.spec
+    let k = s.kind
+    let n = chart.series.len()
+    let rows = chart.categories.len()
+    let pos = Vec.filled<f64>(rows,0.0)
+    let neg = Vec.filled<f64>(rows,0.0)
+    let band = (if l.sideways { l.bottom-l.top } else { l.right-l.left })/rows.to_f64()
+    let stacked = k == "stacked"
+    let count = if stacked { 1u64 } else { n }
+    let size = std.f64.min(band*0.72/count.to_f64(),l.font*3.25)
+    let piece = if count == 1 { size } else { size*0.9 }
+    let tiny = 0u64
+    let omitted = 0u64
+    if k == "difference" { difference_marks(mut svg,chart,l,p) }
+    if k == "dumbbell" {
+        for i in 0..rows {
+            if valid_at(chart.series[0],i) && valid_at(chart.series[1],i) {
+                let x1 = px(map_value(l,chart.series[0].values[i]))
+                let x2 = px(map_value(l,chart.series[1].values[i]))
+                let y = px(category_position(chart,l,i))
+                svg.push("<path data-link=\"$i\" d=\"M$x1 ${y}H$x2\" stroke=\"${p.muted}\" stroke-opacity=\"0.78\" stroke-width=\"2.5\"/>")
+            }
+        }
+    }
+    if k == "area" {
+        for j in 0..n { path_marks(mut svg,chart,l,p,j,true,dense) }
+    }
+    for j in 0..n {
+        let series = chart.series[j]
+        let color = p.colors[j]
+        svg.push("<g data-series=\"$j\"><title>${escape_xml(series.name)}</title>\n")
+        if k == "difference" || k == "area" || k == "line" || k == "slope" {
+            path_marks(mut svg,chart,l,p,j,false,dense)
+        } else {
+            for i in 0..rows {
+                if !valid_at(series,i) { continue }
+                let v = series.values[i]
+                let focus = s.highlight == i.to_i32()
+                let category = category_position(chart,l,i)
+                let base = if !stacked { 0.0 } else if v >= 0.0 { pos[i] } else { neg[i] }
+                let a = map_value(l,base)
+                let b = map_value(l,base+v)
+                if stacked {
+                    if v >= 0.0 { pos[i] += v } else { neg[i] += v }
+                }
+                let use_color = if focus && n == 1 { p.colors[1] } else { color }
+                if k == "scatter" || k == "dot" || k == "dumbbell" {
+                    let r = if focus { 6.0 } else if rows*n >= 2000 { 2.45 } else { 4.65 }
+                    let opacity = if k == "dot" || k == "dumbbell" || focus { 1.0 } else { 0.82 }
+                    if k == "dumbbell" && j == 0 {
+                        svg.push("<circle data-row=\"$i\" cx=\"${px(b)}\" cy=\"${px(category)}\" r=\"${px(r+1.6)}\" stroke=\"$use_color\" stroke-width=\"2.6\" fill=\"${p.bg}\"/>")
+                    } else if l.sideways { point(mut svg,i,b,category,r,use_color,p.bg,opacity) }
+                    else { point(mut svg,i,category,b,r,use_color,p.bg,opacity) }
+                    continue
+                }
+                let shift = if stacked { 0.0 } else { (j.to_f64()+0.5-count.to_f64()*0.5)*size }
+                let start = category+shift-piece*0.5
+                let low = std.f64.min(a,b)
+                let span = std.f64.abs(b-a)
+                let x = if l.sideways { low } else { start }
+                let y = if l.sideways { start } else { low }
+                let w = if l.sideways { span } else { piece }
+                let h = if l.sideways { piece } else { span }
+                if w < 1.0 || h < 1.0 { tiny += 1 }
+                let attr = if n == 1 && s.highlight >= 0 && !focus { " fill-opacity=\"0.8\"" } else { "" }
+                svg.push("<rect data-row=\"$i\" x=\"${px(x)}\" y=\"${px(y)}\" width=\"${px(w)}\" height=\"${px(h)}\" fill=\"$use_color\"$attr/>\n")
+                if s.labels && s.annotations.is_empty() && s.reference.is_none() && n == 1 && !stacked && !bar_labels(mut svg,s,l,p,v,category,b,band) { omitted += 1 }
+            }
+        }
+        svg.push("</g>\n")
+    }
+    if tiny != 0 { issues.push("$tiny bars are thinner than a pixel, including zero values.") }
+    coverage.skipped_values = omitted
+    if omitted != 0 { issues.push("Omitted $omitted bar labels to keep the plot readable.") }
+}
+
+// Preserve endpoint order. Pack from the top, then back-propagate any
+// overflow from the bottom. Leaders make the offset explicit.
+fn direct_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut issues: Vec<str>) {
+    if !l.direct { return }
+    let n = chart.series.len()
+    let last = chart.categories.len()-1
+    let ys: Vec<f64> = []
+    let ids: Vec<u64> = []
+    for i in 0..n {
+        let y = map_value(l,chart.series[i].values[last])
+        let at = i
+        ys.push(y)
+        ids.push(i)
+        while at > 0 && ys[at-1] > y {
+            ys[at] = ys[at-1]
+            ids[at] = ids[at-1]
+            at -= 1
+        }
+        ys[at] = y
+        ids[at] = i
+    }
+    let gap = l.font*1.6
+    let floor = l.top
+    let next = l.bottom
+    for i in 0..n {
+        ys[i] = std.f64.max(ys[i],floor)
+        floor = ys[i]+gap
+    }
+    for j in 0..n {
+        let i = n-j-1
+        ys[i] = std.f64.min(ys[i],next)
+        next = ys[i]-gap
+    }
+    let room = l.w-l.pad-l.right-22.0
+    let clipped = false
+    for i in 0..n {
+        let id = ids[i]
+        let line = chart.series[id]
+        let v = line.values[last]
+        let start = map_value(l,v)
+        let y = ys[i]
+        let label = format_value(chart.spec,v)
+        let combined = "${line.name}  $label"
+        let shown = if text_width(combined,l.font) < room { combined.clone() } else { category_fit(line.name,l.font,room) }
+        if shown != combined && shown != line.name { clipped = true }
+        rule(mut svg,l.right+4.0,start,l.right+17.0,y,p.colors[id],1.3)
+        write_text(mut svg,"direct",l.right+22.0,y+l.font*0.34,l.font,p.colors[id],"start",700,shown," data-id=\"$id\"")
+    }
+    if clipped { issues.push("Shortened series names beside the plot.") }
+}

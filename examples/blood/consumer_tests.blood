@@ -1,0 +1,37 @@
+namespace chartdemo
+
+test "missing observation stays out of the bars and in the table" {
+    let c = bike_chart()
+    let result = chartur.render(c)
+    assert result.error.is_empty()
+    assert result.svg.contains("Nørreport")
+    assert !result.svg.contains("data-row=\"2\"")
+    assert result.report.contains("\"missing\":1")
+    let page = chartur.render_page(c)
+    assert page.error.is_empty() && page.html.contains("<td>Missing</td>")
+}
+
+test "CSV and JSON agree on a paired series chart" {
+    let csv = "Month,East,West\nFeb,1.5,2\nMar,-3,\nApr,3.8,4.2"
+    let c = chartur.parse_csv(csv, chartur.Spec {kind:"difference"})
+    let d = chartur.parse_json(r#"{
+        "type":"difference",
+        "categories":["Feb","Mar","Apr"],
+        "series":[
+            {"name":"East","values":[1.5,-3,3.8]},
+            {"name":"West","values":[2,null,4.2]}
+        ]
+    }"#)
+    assert c.error.is_empty() && d.error.is_empty()
+    let result = chartur.render(c)
+    assert result.error.is_empty() && result.svg == chartur.render(d).svg
+    let plan = chartur.fit(c)
+    assert plan.error.is_empty() && plan.width >= c.spec.width
+}
+
+test "invalid data returns an error before drawing" {
+    let c = chartur.parse_csv("day,count\nSat,invalid", chartur.Spec {})
+    assert !c.error.is_empty()
+    let result = chartur.render(c)
+    assert !result.error.is_empty() && result.svg.is_empty()
+}

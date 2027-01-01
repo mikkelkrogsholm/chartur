@@ -1,0 +1,60 @@
+namespace chartur
+
+test "typed renderer is deterministic, XML safe and rejects a length mismatch" {
+    let c = Chart {
+        spec: Spec {kind:"bar",title:"A & B <wins>"},
+        categories:["Køge","Aarhus","Ærø"],
+        series:[Series {name:"Visits",values:[-2.0,0.0,3.0]}]
+    }
+    let a = render(c)
+    assert a.error.is_empty()
+    assert a.svg.contains("A &amp; B &lt;wins&gt;")
+    assert a.svg.contains("Ærø")
+    assert a.coverage.full == 3 && a.coverage.shown == 3
+    assert a.svg == render(c).svg
+    c.series[0].valid = [false]
+    assert !render(c).error.is_empty()
+    c.series[0].valid = [false,false,false]
+    assert render(c).error.contains("No numeric")
+}
+
+test "difference chart breaks on missing pairs and splits crossings" {
+    let c = parse_json(r#"{"type":"difference","categories":["A","B","C","D"],"series":[{"name":"X","values":[7,-2,null,5]},{"name":"Y","values":[-1,4,0,2]}]}"#)
+    let o = render(c)
+    assert o.error.is_empty()
+    assert o.svg.contains("data-lead=\"0\"") && o.svg.contains("data-lead=\"1\"")
+    c.series[0].valid = [true,false,true,false]
+    assert !render(c).svg.contains("data-lead")
+    c.series[0].valid = [true,true,true,true]
+    c.series[0].values = [-1.0,4.0,0.0,2.0]
+    assert !render(c).svg.contains("data-lead")
+}
+
+test "fit preserves a complete layout and recovers shortened text" {
+    let c = parse_json(r#"{"width":360,"height":420,"categories":["A","B"],"series":[{"name":"Margin","values":[-7,0]}]}"#)
+    let same = fit(c)
+    assert same.error.is_empty() && same.width == 360 && same.height == 420
+    c.spec.title = "Number of households registered during the campaign across all districts in the region"
+    assert render(c).coverage.shortened > 0
+    let larger = fit(c)
+    assert larger.width > 360 && larger.height >= 420
+    c.spec.width = larger.width
+    c.spec.height = larger.height
+    assert render(c).coverage.shortened == 0
+}
+
+test "accessible descriptions preserve precision and skip annotations on missing observations" {
+    let c = parse_json(r#"{"categories":["A","B","C"],"series":[{"name":"Rate","values":[1.00001,null,1.00002]}],"annotations":[{"row":1,"text":"Unverified"}]}"#)
+    let o = render(c)
+    assert o.svg.contains("Rate: 1.00001 – 1.00002")
+    assert !o.svg.contains("Unverified")
+    assert o.report.contains("missing data")
+}
+
+test "numeric tick omissions affect fit even with no categorical axis" {
+    let c = parse_json(r#"{"type":"scatter","width":360,"height":420,"xs":[1.99999999999,2],"series":[{"name":"Rate","values":[1,2]}]}"#)
+    let o = render(c)
+    assert o.error.is_empty()
+    assert o.coverage.skipped_ticks > 0
+    assert fit(c).width > c.spec.width
+}

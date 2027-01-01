@@ -1,0 +1,71 @@
+namespace chartur
+
+// An empty mask leaves the original paths unchanged. Otherwise keep[series][row]
+// selects original vertices. Invalid cells never contribute to omitted.
+struct Dense {
+    keep: Vec<Vec<bool>> = []
+    omitted: u64 = 0
+}
+
+priv fn pixel_column(row: u64, rows: u64, columns: u64) -> u64 {
+    // The final sample lies on the right boundary of the final pixel.
+    std.num.min(row * columns / (rows - 1), columns - 1)
+}
+
+priv fn series_mask(series: Series, columns: u64) -> Vec<bool> {
+    let rows = series.values.len()
+    let keep = Vec.filled<bool>(rows, false)
+    let i = 0u64
+    while i < rows {
+        if !valid_at(series, i) {
+            i += 1
+            continue
+        }
+        // Split a pixel at every gap. Both sides of the gap must remain in
+        // the path, even when several runs share the same pixel.
+        if i == 0 || !valid_at(series, i - 1) { keep[i] = true }
+        let column = pixel_column(i, rows, columns)
+        let low = i
+        let high = i
+        i += 1
+        while i < rows && valid_at(series, i) && pixel_column(i, rows, columns) == column {
+            if series.values[i] < series.values[low] { low = i }
+            if series.values[i] > series.values[high] { high = i }
+            i += 1
+        }
+        keep[low] = true
+        keep[high] = true
+        if i == rows || !valid_at(series, i) { keep[i - 1] = true }
+    }
+    keep
+}
+
+// Called after chart validation. The renderer traverses original row indices
+// in order, preserving the x coordinate and the order of each pair of extrema.
+fn dense_points(chart: Chart, width: f64) -> Dense {
+    let spec = chart.spec
+    let rows = chart.categories.len()
+    if !spec.compact || (spec.kind != "line" && spec.kind != "area") { return Dense {} }
+    if !width.is_finite() || width <= 0.0 || width >= rows.to_f64() { return Dense {} }
+    let columns = std.num.max(1u64, width.to_u64())
+    if rows <= 2 * columns { return Dense {} }
+
+    let result = Dense {}
+    for j in 0..chart.series.len() {
+        let series = chart.series[j]
+        let keep = series_mask(series, columns)
+        if spec.highlight >= 0 {
+            let row = spec.highlight.to_u64()
+            if row < rows && valid_at(series, row) { keep[row] = true }
+        }
+        for pin in spec.annotations {
+            if pin.series == j && pin.row < rows && valid_at(series, pin.row) { keep[pin.row] = true }
+        }
+        for row in 0..rows {
+            if valid_at(series, row) && !keep[row] { result.omitted += 1 }
+        }
+        result.keep.push(move keep)
+    }
+    if result.omitted == 0 { return Dense {} }
+    result
+}

@@ -1,0 +1,80 @@
+namespace chartur
+
+pub struct Page {
+    pub html: str = ""
+    pub error: str = ""
+}
+
+priv const PAGE_STYLE: str = r#"<style>
+*{box-sizing:border-box}
+body{margin:0;color:#142936;background:white;font:16px/1.5 system-ui,sans-serif}
+figure{max-width:1280px;margin:0 auto}
+svg{display:block;width:100%;height:auto}
+.medium,.wide{display:none}
+@media(min-width:610px){.narrow{display:none}.medium{display:block}}
+@media(min-width:960px){.medium{display:none}.wide{display:block}}
+details{margin:1rem}
+summary{cursor:pointer;font-weight:600}
+section{overflow:auto;max-height:70vh;margin-top:1rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:bold;margin:0 0 .75rem}
+th,td{padding:.35rem .7rem;border-bottom:1px solid #dae1e5;text-align:right}
+th:first-child{text-align:left}
+thead{position:sticky;top:0;background:#f0f3f5}
+</style>"#
+
+priv fn table(mut html: str, chart: Chart, name: str) {
+    let s = chart.spec
+    let da = s.locale == "da"
+    let action = if da { "Vis data" } else { "View data" }
+    let row = if !s.x_label.is_empty() && s.kind != "scatter" { escape_xml(s.x_label) } else if da { "Kategori" } else { "Category" }
+    html.push("<details><summary>$action</summary><section tabindex=\"0\" aria-label=\"$action\"><table><caption>$name</caption><thead><tr><th scope=\"col\">$row</th>")
+    if s.kind == "scatter" {
+        let x = if s.x_label.is_empty() { "X" } else { escape_xml(s.x_label) }
+        html.push("<th scope=\"col\">$x</th>")
+    }
+    let suffix = escape_xml(s.unit)
+    let prefix = escape_xml(s.prefix)
+    for j in 0..chart.series.len() {
+        let label = if chart.series[j].name.is_empty() { "#${j+1}" } else { escape_xml(chart.series[j].name) }
+        html.push("<th scope=\"col\">$label</th>")
+    }
+    html.push("</tr></thead><tbody>\n")
+    for i in 0..chart.categories.len() {
+        html.push("<tr><th scope=\"row\">${escape_xml(chart.categories[i])}</th>")
+        if s.kind == "scatter" { html.push("<td>${exact_number(chart.xs[i],da)}</td>") }
+        for line in chart.series {
+            if valid_at(line,i) { html.push("<td>$prefix${exact_number(line.values[i],da)}$suffix</td>") }
+            else if da { html.push("<td>Mangler</td>") }
+            else { html.push("<td>Missing</td>") }
+        }
+        html.push("</tr>\n")
+    }
+    html.push("</tbody></table></section></details>")
+}
+
+// Render three independent layouts. CSS selects one, including when the file
+// is embedded in an iframe. There is no script or external dependency.
+pub fn render_page(chart: Chart) -> Page {
+    let err = valid_chart(chart)
+    if !err.is_empty() { return Page {error:err} }
+    let s = chart.spec
+    let name = if s.title.is_empty() { escape_xml("${s.kind} · ${chart.series[0].name}") } else { escape_xml(s.title) }
+    let html = "<!doctype html><html lang=\"${s.locale}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$name</title>$PAGE_STYLE<body><figure>\n"
+    let widths = [360u64,680,1080]
+    let heights = [460u64,500,620]
+    let names = ["narrow","medium","wide"]
+    let copy = chart.clone()
+    for i in 0..3 {
+        copy.spec.width = widths[i]
+        copy.spec.height = heights[i]
+        let result = render(copy)
+        if !result.error.is_empty() { return Page {error:result.error.clone()} }
+        html.push("<div class=\"${names[i]}\">")
+        html.push(result.svg)
+        html.push("</div>\n")
+    }
+    table(mut html,chart,name)
+    html.push("</figure></body></html>\n")
+    Page {html:move html}
+}

@@ -1,0 +1,183 @@
+namespace chartur
+test "CSV reads escaped quotes, quoted newlines and trailing cells" {
+    let csv = "\r\n\"Ø, ø\",\"a\"\"b\r\nc\",\r\n,,"
+    let sep = 0u8
+    let pos = 0u64
+    let row = csv_record(csv, mut pos, 1, mut sep)?
+    assert row.len() == 3
+    assert row[0] == "Ø, ø"
+    assert row[1] == "a\"b\r\nc"
+    assert row[2] == ""
+    assert csv_record(csv, mut pos, 2, mut sep)?.len() == 3
+    assert csv_record(csv, mut pos, 3, mut sep)?.is_empty()
+}
+
+test "CSV selects and orders named columns, preserving gaps" {
+    let c = parse_csv("\u{feff} ignore, A ,By,B\r\ntext,1,Århus,\r\nabc,-1.2e2,\"København, DK\",0", Spec { x: "By", y: "B, A" })
+    assert c.error == ""
+    assert c.categories[1] == "København, DK"
+    assert c.series.len() == 2
+    assert c.series[0].name == "B"
+    assert !c.series[0].valid[0]
+    assert c.series[0].valid[1]
+    assert c.series[0].values[1] == 0.0
+    assert c.series[1].values[1] == -120.0
+}
+
+test "CSV detects tab and semicolon outside quotes, accepts decimal commas" {
+    let c = parse_csv("\"x, axis\";værdi\r2,5;-0,5\r", Spec { kind: "scatter" })
+    assert c.error == ""
+    assert c.xs[0] == 2.5
+    assert c.series[0].values[0] == -0.5
+    let t = parse_csv("day\ta\tb\nMon\t\t 1 ", Spec {})
+    assert t.error == ""
+    assert !t.series[0].valid[0]
+    assert t.series[1].values[0] == 1.0
+}
+
+test "CSV reports invalid input without returning partial data" {
+    let bad: Vec<str> = ["", "x", "x,a", "x,x\na,1", "x,\na,1", "x,a\n,1", "x,a\nq", "x,a\nq,1,2",
+        "x,a\n\"q,1", "x,a\nq\",1", "x,a\n\"q\"x,1", "x,a\nq,NaN", "x,a\nq,1e13", "x,a\nq,1\nr,invalid"]
+    for input in bad {
+        let c = parse_csv(input, Spec {})
+        assert !c.error.is_empty()
+        assert c.categories.is_empty()
+        assert c.series.is_empty()
+    }
+    let input = "x,a\nq,1"
+    assert parse_csv(input, Spec { x: "no" }).error.contains("no")
+    assert parse_csv(input, Spec { y: "b" }).error.contains("'b'")
+    assert parse_csv(input, Spec { y: "a,a" }).error.contains("twice")
+    assert parse_csv(input, Spec { y: "x" }).error.contains("twice")
+    assert parse_csv(input, Spec { kind: "scatter" }).error.contains("row 2")
+}
+
+test "JSON settings, Unicode escapes and null gaps" {
+    let c = parse_json(r#"{
+        "type":"bar","title":"\u00c5ret","subtitle":"in numbers","theme":"night",
+        "unit":"%","source":"survey","note":"Q1","prefix":"DKK","locale":"da",
+        "width":800,"height":450,"highlight":1,"zero":true,"labels":false,
+        "categories":["a","b"],
+        "series":[{"name":"First","values":[null,0]},{"values":[-12.5,2e2],"name":"Second"}]
+    }"#)
+    assert c.error == ""
+    assert c.spec.kind == "bar" && c.spec.title == "Året" && c.spec.theme == "night"
+    assert c.spec.width == 800 && c.spec.height == 450 && c.spec.highlight == 1
+    assert c.spec.zero && !c.spec.labels && c.spec.locale == "da"
+    assert c.series.len() == 2 && !c.series[0].valid[0] && c.series[0].valid[1]
+    assert c.series[1].values[1] == 200.0
+}
+
+test "JSON scatter derives categories from numeric xs" {
+    let c = parse_json(r#"{"type":"scatter","xs":[3,-2.5],"series":[{"name":"A","values":[4,5]}]}"#)
+    assert c.error == ""
+    assert c.xs[0] == 3.0
+    assert c.categories[0] == "3" && c.categories[1] == "-2.5"
+}
+
+test "JSON schema rejects malformed, ambiguous and mismatched input" {
+    let bad: Vec<str> = [
+        "", "{", "[]", "{}{}", "{}", r#"{"type":"bar","type":"line"}"#,
+        r#"{"width":"960"}"#, r#"{"labels":0}"#, r#"{"highlight":2147483648}"#,
+        r#"{"categories":[1],"series":[{"name":"a","values":[1]}]}"#,
+        r#"{"categories":["a"],"series":[{"name":"a","values":[1,2]}]}"#,
+        r#"{"categories":["a"],"series":[{"name":"a","values":["1"]}]}"#,
+        r#"{"categories":["a"],"series":[{"name":"a","values":[1e400]}]}"#,
+        r#"{"categories":["a"],"series":[{"name":"a","values":[-1e13]}]}"#,
+        r#"{"type":"scatter","categories":["a"],"series":[{"name":"a","values":[1]}]}"#,
+        r#"{"type":"scatter","xs":[1,2],"categories":["a"],"series":[{"name":"a","values":[1]}]}"#
+    ]
+    for input in bad { assert !parse_json(input).error.is_empty() }
+    assert parse_json(r#"{"wide":2}"#).error.contains("wide")
+    assert parse_json(r#"{"title":"x","title":"y"}"#).error.contains("Duplicate")
+    assert parse_json(r#"{"x":"x"}"#).error.contains("Unknown")
+    assert parse_json("{").error.contains("byte")
+}
+
+test "JSON options for a CSV request" {
+    let c = parse_request(r#"{"type":"scatter","x":"X","y":"Y","title":"Hej"}"#, "Y,X\n1,2")
+    assert c.error == "" && c.spec.title == "Hej"
+    assert c.series.len() == 1 && c.series[0].values[0] == 1.0 && c.xs[0] == 2.0
+    assert parse_request(r#"{"categories":[]}"#, "x,y\na,1").error.contains("Unknown")
+}
+
+test "CSV and JSON enforce size limits" {
+    let big = std.text.repeat("x", 4194305)
+    assert parse_json(big).error.contains("4 MiB")
+    assert parse_csv(big, Spec {}).error.contains("4 MiB")
+    assert parse_csv("x,a,b,c,d,e,f,g,h,i\n", Spec {}).error.contains("8")
+    let csv = "x,a\n"
+    csv.push(std.text.repeat("a,1\n", 10000))
+    assert parse_csv(csv, Spec {}).categories.len() == 10000
+    csv.push("b,2")
+    assert parse_csv(csv, Spec {}).error.contains("10000")
+}
+
+test "CSV supports quoted series selectors and ignores unselected text" {
+    let c = parse_csv("day,\"Qty, kg\",notes\nMon,1,text", Spec { y: "\"Qty, kg\"" })
+    assert c.error == ""
+    assert c.series.len() == 1
+    assert c.series[0].name == "Qty, kg"
+    assert c.series[0].values[0] == 1.0
+}
+
+test "JSON accepts a leading UTF-8 BOM and inclusive numeric limits" {
+    let c = parse_json("\u{feff}{\"categories\":[\"a\",\"b\"],\"series\":[{\"name\":\"n\",\"values\":[-1e12,1e12]}]}")
+    assert c.error == ""
+    assert c.series[0].values[0] == -1e12 && c.series[0].values[1] == 1e12
+}
+
+test "JSON limits and strict scalar settings" {
+    let rows = "{\"categories\":["
+    rows.push(std.text.repeat("\"a\",", 10000))
+    rows.push("\"b\"],\"series\":[]}")
+    assert parse_json(rows).error.contains("10000")
+    assert parse_json(r#"{"categories":["a"],"series":[1,2,3,4,5,6,7,8,9]}"#).error.contains("8")
+    assert parse_json(r#"{"labels":"true"}"#).error.contains("labels")
+    assert parse_json(r#"{"width":600.5}"#).error.contains("width")
+    assert parse_json(r#"{"title":"\ud800"}"#).error.contains("Invalid JSON")
+}
+
+test "tiny nonzero inputs cannot silently become zero" {
+    assert parse_csv("x,a\nA,1e-500", Spec {}).error.contains("too small")
+    assert parse_csv("x,a\nA,-0.00e-500", Spec {}).error == ""
+    let bad = r#"{"categories":["a"],"series":[{"name":"a","values":[-1e-500]}]}"#
+    assert parse_json(bad).error.contains("too small")
+}
+
+test "annotations, references and axis labels work in JSON and CSV settings" {
+    let c = parse_json(r#"{
+        "xLabel":"Year","yLabel":"km","reference":-5.5,"referenceLabel":"Baseline",
+        "annotations":[{"row":0,"text":"First"},{"row":1,"series":1,"text":"Last"}],
+        "categories":["a","b"],"series":[{"name":"n","values":[1,2]},{"name":"m","values":[4,3]}]
+    }"#)
+    assert c.error == ""
+    assert c.spec.x_label == "Year" && c.spec.y_label == "km"
+    assert c.spec.reference == .Some(-5.5) && c.spec.reference_label == "Baseline"
+    assert c.spec.annotations.len() == 2 && c.spec.annotations[0].series == 0
+    assert c.spec.annotations[1].row == 1 && c.spec.annotations[1].series == 1
+    let d = parse_request(r#"{"xLabel":"By","yLabel":"km","reference":0,
+        "referenceLabel":"Mål","annotations":[{"row":0,"text":"Århus"}]}"#, "city,km\nA,2")
+    assert d.error == "" && d.spec.annotations[0].text == "Århus"
+    assert d.spec.reference_label == "Mål" && d.spec.reference == .Some(0.0)
+    assert d.spec.x_label == "By" && d.spec.y_label == "km"
+}
+
+test "annotation schema, index boundaries and reference types" {
+    let bad: Vec<str> = [
+        r#"{"annotations":{}}"#, r#"{"annotations":[1,2,3,4,5,6,7,8,9]}"#,
+        r#"{"annotations":[{"text":"x"}]}"#, r#"{"annotations":[{"row":0}]}"#,
+        r#"{"annotations":[{"row":-1,"text":"x"}]}"#, r#"{"annotations":[{"row":0.5,"text":"x"}]}"#,
+        r#"{"annotations":[{"row":1,"text":"x"}]}"#, r#"{"annotations":[{"row":0,"text":"  "}]}"#,
+        r#"{"annotations":[{"row":0,"series":1,"text":"x"}]}"#,
+        r#"{"annotations":[{"row":0,"row":0,"text":"x"}]}"#,
+        r#"{"annotations":[{"row":0,"text":"x","extra":0}]}"#,
+        r#"{"reference":-1e13}"#, r#"{"reference":"12"}"#, r#"{"reference":null}"#,
+        r#"{"referenceLabel":7}"#, r#"{"xLabel":0}"#, r#"{"yLabel":[]}"#
+    ]
+    for options in bad { assert !parse_request(options, "x,y\na,1").error.is_empty() }
+    let text = std.text.repeat("ø", 90)
+    let options = "{\"annotations\":[{\"row\":0,\"text\":\"$text\"}]}"
+    assert parse_request(options, "x,y\na,1").error == ""
+    assert parse_request(options.replace("ø", "🌍"), "x,y\na,1").error.contains("180")
+}

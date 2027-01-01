@@ -1,0 +1,21 @@
+{
+  "type": "dumbbell",
+  "width": 360,
+  "height": 420,
+  "title": "Travel time to the library",
+  "subtitle": "Walking time before and after the new paths opened",
+  "unit": " min",
+  "source": "Illustrative data",
+  "categories": [
+    "West railway station",
+    "Northside sports centre",
+    "Riverside market",
+    "South primary school",
+    "Hilltop community hall",
+    "Old ferry terminal"
+  ],
+  "series": [
+    { "name": "Before", "values": [18, 19, 13, 21, 22, 16] },
+    { "name": "After", "values": [12, 16, 8, 15, 11, 12] }
+  ]
+}

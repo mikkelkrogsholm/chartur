@@ -1,0 +1,257 @@
+namespace chartur
+
+// A four-pixel occupancy grid keeps cost proportional to the picture size.
+// Marks are rasterised only for charts that request notes. The SVG stays vector.
+struct Mask {
+    width: u64
+    height: u64
+    pixels: Vec<u8>
+    ink: u8 = 1
+}
+
+@derive(Copy)
+struct Spot {
+    x: f64
+    y: f64
+}
+
+struct Bubble {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    w: f64
+    h: f64
+    first: str
+    second: str
+    fit: bool = false
+}
+
+fn block(mut m: Mask, x1: f64, y1: f64, x2: f64, y2: f64) {
+    let end_x = std.num.min(m.width,1+(x2*0.25).to_u64())
+    let end_y = std.num.min(m.height,1+(y2*0.25).to_u64())
+    for y in (y1*0.25).to_u64()..end_y {
+        for x in (x1*0.25).to_u64()..end_x { m.pixels[y*m.width+x] = std.num.max(m.ink,m.pixels[y*m.width+x]) }
+    }
+}
+
+fn available(m: Mask, x: f64, y: f64, w: f64, h: f64) -> bool {
+    let end_x = std.num.min(m.width,1+((x+w)*0.25).to_u64())
+    let end_y = std.num.min(m.height,1+((y+h)*0.25).to_u64())
+    for r in (y*0.25).to_u64()..end_y {
+        for c in (x*0.25).to_u64()..end_x {
+            if m.pixels[r*m.width+c] != 0 { return false }
+        }
+    }
+    true
+}
+
+fn mark_segment(mut m: Mask, ax: f64, ay: f64, bx: f64, by: f64) {
+    let n = 1u64+(std.f64.max(std.f64.abs(ax-bx),std.f64.abs(ay-by))/3.0).to_u64()
+    for i in 0..n {
+        let t = i.to_f64()/n.to_f64()
+        let x = ax+(bx-ax)*t
+        let y = ay+(by-ay)*t
+        block(mut m,x-2.0,y-2.0,x+2.0,y+2.0)
+    }
+}
+
+fn mark_mask(chart: Chart, l: Layout, dense: Dense, mut spots: Vec<Spot>) -> Mask {
+    let w = (l.w/4.0).to_u64()+1
+    let h = (l.h/4.0).to_u64()+1
+    let mask = Mask {width:w,height:h,pixels:Vec.filled<u8>(w*h,0)}
+    let s = chart.spec
+    let k = s.kind
+    let n = chart.series.len()
+    let rows = chart.categories.len()
+    let group = k == "horizontal" || k == "bar"
+    let stacked = k == "stacked"
+    let band = (if l.sideways { l.bottom-l.top } else { l.right-l.left })/rows.to_f64()
+    let size = std.f64.min(band*0.72/(if stacked { 1.0 } else { n.to_f64() }),l.font*3.25)
+    let pos = Vec.filled<f64>(rows,0.0)
+    let neg = Vec.filled<f64>(rows,0.0)
+    for j in 0..n {
+        let line = chart.series[j]
+        let prev = false
+        let a = 0.0f64
+        let b = 0.0f64
+        for i in 0..rows {
+            if !valid_at(line,i) {
+                prev = false
+                continue
+            }
+            if !dense.keep.is_empty() && !dense.keep[j][i] { continue }
+            let v = line.values[i]
+            let base = if !stacked { 0.0 } else if v >= 0.0 { pos[i] } else { neg[i] }
+            if stacked {
+                if v >= 0.0 { pos[i] += v } else { neg[i] += v }
+            }
+            let value = map_value(l,base+v)
+            let cat = category_position(chart,l,i)
+            if group { cat += (j.to_f64()+0.5-n.to_f64()*0.5)*size }
+            let x = if l.sideways { value } else { cat }
+            let y = if l.sideways { cat } else { value }
+            if group || stacked {
+                let v0 = map_value(l,base)
+                let lo = std.f64.min(v0,value)
+                let hi = std.f64.max(v0,value)
+                if l.sideways { block(mut mask,lo,cat-size*0.5,hi,cat+size*0.5) }
+                else { block(mut mask,cat-size*0.5,lo,cat+size*0.5,hi) }
+            } else {
+                block(mut mask,x-5.0,y-5.0,x+5.0,y+5.0)
+                if k == "dumbbell" && j == 1 && valid_at(chart.series[0],i) { mark_segment(mut mask,map_value(l,chart.series[0].values[i]),y,x,y) }
+                if prev && k != "dumbbell" && k != "dot" && k != "scatter" { mark_segment(mut mask,a,b,x,y) }
+                prev = true
+                a = x
+                b = y
+            }
+            for z in 0..s.annotations.len() {
+                let anno = s.annotations[z]
+                if anno.row == i && anno.series == j { spots[z] = Spot {x:x,y:y} }
+            }
+        }
+    }
+    move mask
+}
+
+fn measure_note(text: str, l: Layout) -> Bubble {
+    let size = l.font
+    let w = text_width(text,size)
+    let first = text.clone()
+    let second = ""
+    if w > std.f64.min(14.0*size,(l.right-l.left)*0.38) {
+        let best = w
+        for i in 1..text.len() {
+            if text.byte(i) != 32 { continue }
+            let span = std.f64.max(text_width(text[0..i],size),text_width(text[i+1..text.len()],size))
+            if span < best {
+                first = text[0..i].trim()
+                second = text[i+1..text.len()].trim()
+                best = span
+            }
+        }
+        w = best
+    }
+    let h = if second.is_empty() { size*1.65 } else { size*3.07 }
+    Bubble {w:w+16.0,h:h,first:move first,second:move second}
+}
+
+fn place_note(mut note: Bubble, l: Layout, m: Mask, pin: Spot) {
+    let best = 1e15f64
+    let max_x = l.right-note.w
+    let max_y = l.bottom-note.h
+    if max_x < l.left || max_y < l.top { return }
+    // Try all four quadrants at several distances. Keep leaders short,
+    // prefer space above a peak and resolve ties in reading order.
+    for step in [0.0f64,15.0,32.0,56.0,88.0,130.0] {
+        for dx in [1.0f64,-1.0,0.0] {
+            for dy in [-1.0f64,1.0,0.0] {
+                if dx == 0.0 && dy == 0.0 { continue }
+                let x = std.f64.clamp(pin.x-note.w*0.5+dx*(note.w*0.5+14.0+step),l.left,max_x)
+                let y = std.f64.clamp(pin.y-note.h*0.5+dy*(note.h*0.5+10.0+step),l.top,max_y)
+                let ax = std.f64.clamp(pin.x,x,x+note.w)
+                let ay = std.f64.clamp(pin.y,y,y+note.h)
+                let dist = std.f64.hypot(pin.x-ax,pin.y-ay)
+                if dist < 10.0 || dist > 180.0 { continue }
+                let penalty = dist+std.f64.abs(x+note.w*0.5-pin.x)*0.13+(if y > pin.y { 8.0 } else { 0.0 })
+                if penalty >= best || !available(m,x,y,note.w,note.h) { continue }
+                penalty += leader_cost(m,pin,ax,ay,dist)
+                if penalty >= best { continue }
+                note.x = x
+                note.y = y
+                note.fit = true
+                best = penalty
+            }
+        }
+    }
+}
+
+fn emit_callout(mut svg: str, mut m: Mask, note: Bubble, pin: Spot, p: Palette, color: str, font: f64, attrs: str, reference: bool) {
+    let x = note.x
+    let y = note.y
+    let ax = std.f64.clamp(pin.x,x,x+note.w)
+    let ay = std.f64.clamp(pin.y,y,y+note.h)
+    let w = note.w
+    let h = note.h
+    if !reference {
+        rule(mut svg,pin.x,pin.y,ax,ay,color,1.35)
+        let pin_id = attrs.replace("data-annotation","data-pin")
+        svg.push("<circle$pin_id cx=\"${px(pin.x)}\" cy=\"${px(pin.y)}\" r=\"4.75\" fill=\"$color\" stroke=\"${p.bg}\" stroke-width=\"1.5\"/>")
+        m.ink = 2
+        mark_segment(mut m,pin.x,pin.y,ax,ay)
+    }
+    m.ink = 3
+    block(mut m,x-2.0,y-2.0,x+w+2.0,y+h+2.0)
+    m.ink = 1
+    svg.push("<rect x=\"${px(x)}\" y=\"${px(y)}\" width=\"${px(w)}\" height=\"${px(h)}\" fill=\"${p.bg}\"/>")
+    let yy = y+font*1.16
+    let role = if reference { "reference" } else { "annotation" }
+    write_text(mut svg,role,x+8.0,yy,font,p.ink,"start",700,note.first,attrs)
+    if !note.second.is_empty() {
+        write_text(mut svg,role,x+8.0,yy+font*1.42,font,p.ink,"start",700,note.second,attrs)
+    }
+}
+
+fn annotate(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut coverage: Coverage, mut issues: Vec<str>) -> u64 {
+    let s = chart.spec
+    if s.annotations.is_empty() && s.reference.is_none() { return 0 }
+    let spots = Vec.filled<Spot>(s.annotations.len(),Spot {x:0.0,y:0.0})
+    let m = mark_mask(chart,l,dense,mut spots)
+    if s.reference is .Some(v) {
+        let at = map_value(l,v)
+        let path = if l.sideways { "M${px(at)} ${px(l.top)}V${px(l.bottom)}" } else { "M${px(l.left)} ${px(at)}H${px(l.right)}" }
+        svg.push("<path data-reference=\"${std.json.encode(v)}\" d=\"$path\" stroke=\"${p.muted}\" stroke-width=\"1.4\" stroke-dasharray=\"5 4\"/>")
+        let label = if s.reference_label.is_empty() { format_value(s,v) } else { s.reference_label.clone() }
+        let note = measure_note(label,l)
+        for i in 0..21 {
+            for side in [0.0f64,1.0] {
+                let t = i.to_f64()/20.0
+                let x = if l.sideways { at+6.0-side*(note.w+12.0) } else { l.right-note.w-(l.right-l.left-note.w)*t }
+                let y = if l.sideways { l.top+(l.bottom-l.top-note.h)*t } else { at-note.h-3.0+side*(note.h+6.0) }
+                if x < l.left || x+note.w > l.right || y < l.top || y+note.h > l.bottom { continue }
+                if available(m,x,y,note.w,note.h) {
+                    note.x = x
+                    note.y = y
+                    note.fit = true
+                    break
+                }
+            }
+            if note.fit { break }
+        }
+        if note.fit {
+            emit_callout(mut svg,mut m,note,Spot {x:0.0,y:0.0},p,p.muted,l.font,"",true)
+        } else { coverage.missing_reference_label = true
+            issues.push("Reference line is visible but its label did not fit.") }
+        if l.sideways { block(mut m,at-2.0,l.top,at+2.0,l.bottom) }
+        else { block(mut m,l.left,at-2.0,l.right,at+2.0) }
+    }
+    let placed = 0u64
+    for i in 0..s.annotations.len() {
+        let a = s.annotations[i]
+        if !valid_at(chart.series[a.series],a.row) {
+            issues.push("Annotation $i points to missing data.")
+            continue
+        }
+        let label = measure_note(a.text,l)
+        place_note(mut label,l,m,spots[i])
+        if !label.fit {
+            issues.push("Annotation $i omitted. Shorten it or enlarge the plot.")
+            continue
+        }
+        emit_callout(mut svg,mut m,label,spots[i],p,p.colors[a.series],l.font," data-annotation=\"$i\"",false)
+        placed += 1
+    }
+    placed
+}
+// Occupied cells add cost beyond the anchor. Never cross an existing label.
+fn leader_cost(m: Mask, pin: Spot, ax: f64, ay: f64, distance: f64) -> f64 {
+    let samples = 1u64+distance.to_u64()
+    let cost = 0.0f64
+    for i in 0..samples {
+        let t = i.to_f64()/samples.to_f64()
+        let x = ((pin.x+(ax-pin.x)*t)*0.25).to_u64()
+        let y = ((pin.y+(ay-pin.y)*t)*0.25).to_u64()
+        let cell = m.pixels[y*m.width+x]
+        if cell == 3 { return 1e16 }
+        if i >= 8 && cell != 0 { cost += if cell == 2 { 6.0 } else { 1.4 } }
+    }
+    cost
+}

@@ -1,0 +1,49 @@
+namespace chartur
+
+// UTF-8 envelope, one line of JSON followed by a newline and raw SVG.
+// A negative length tells the caller the exact output capacity required.
+fn transfer(message: str, svg: str, mut out: [u8]) -> i32 {
+    let length = message.len()+1+svg.len()
+    if length > out.len() { return -length.to_i32() }
+    for i in 0..message.len() { out[i] = message.byte(i) }
+    out[message.len()] = 10
+    for i in 0..svg.len() { out[message.len()+1+i] = svg.byte(i) }
+    length.to_i32()
+}
+
+@export("chartur_render")
+pub fn render_bytes(spec: [u8], csv: [u8], mut out: [u8]) -> i32 {
+    let .Ok(s) = (try std.text.from_utf8_slice(spec)) else { return 0 }
+    let .Ok(c) = (try std.text.from_utf8_slice(csv)) else { return 0 }
+    let chart = parse_request(s,c)
+    let result = render(chart)
+    if !result.error.is_empty() {
+        return transfer("{\"error\":${std.json.encode(result.error)}}","",mut out)
+    }
+    if c.is_empty() { return transfer(result.report,result.svg,mut out) }
+    let r = result.report[0..result.report.len()-1].clone()
+    r.push(",\"data\":${data_json(chart)}}")
+    transfer(r,result.svg,mut out)
+}
+
+@export("chartur_html")
+pub fn html_bytes(spec: [u8], csv: [u8], mut out: [u8]) -> i32 {
+    let .Ok(s) = (try std.text.from_utf8_slice(spec)) else { return 0 }
+    let .Ok(c) = (try std.text.from_utf8_slice(csv)) else { return 0 }
+    let result = render_page(parse_request(s,c))
+    if !result.error.is_empty() {
+        return transfer("{\"error\":${std.json.encode(result.error)}}","",mut out)
+    }
+    transfer("{}",result.html,mut out)
+}
+
+@export("chartur_fit")
+pub fn fit_bytes(spec: [u8], csv: [u8], mut out: [u8]) -> i32 {
+    let .Ok(s) = (try std.text.from_utf8_slice(spec)) else { return 0 }
+    let .Ok(c) = (try std.text.from_utf8_slice(csv)) else { return 0 }
+    let result = fit(parse_request(s,c))
+    if !result.error.is_empty() {
+        return transfer("{\"error\":${std.json.encode(result.error)}}","",mut out)
+    }
+    transfer(result.report,"",mut out)
+}

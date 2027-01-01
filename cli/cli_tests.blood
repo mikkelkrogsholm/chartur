@@ -1,0 +1,40 @@
+namespace chartur_cli
+
+test "CSV command selects named series and passes settings to the parser" {
+    let cmd = command(["render", "in.csv", "--x", "day", "--y", "A,B", "--type", "bar",
+        "--title", "Årets tal", "--width", "900", "--height", "500", "--highlight", "1",
+        "--zero", "--no-labels", "-o", "out.svg"])?
+    assert !cmd.inspect && cmd.output == "out.svg"
+    let c = parse(cmd, "B,day,A\n1,Mon,2")?
+    assert c.error == ""
+    assert c.spec.kind == "bar" && c.spec.title == "Årets tal"
+    assert c.spec.width == 900 && c.spec.height == 500 && c.spec.highlight == 1
+    assert c.spec.zero && !c.spec.labels
+    assert c.categories[0] == "Mon" && c.series[0].name == "A"
+}
+
+test "inspect supports JSON files and JSON from stdin" {
+    let json = r#"{"categories":["one"],"series":[{"name":"km","values":[7]}]}"#
+    let cmd = command(["inspect", "data.JSON"])?
+    assert cmd.inspect && cmd.output == "-"
+    assert parse(cmd, json)?.series[0].values[0] == 7.0
+    assert parse(command(["inspect", "-"])?, json)?.error == ""
+}
+
+priv fn command_error(args: Vec<str>) -> str {
+    try {
+        let cmd = command(args)?
+        parse(cmd, "")?.error
+    } catch { Problem { message } => message }
+}
+
+test "invalid flags and missing arguments produce useful errors" {
+    assert command_error(["render"]).contains("input")
+    assert command_error(["print", "a.csv"]).contains("render")
+    assert command_error(["render", "a.csv", "--title"]).contains("--title")
+    assert command_error(["render", "a.csv", "--width", "-1"]).contains("--width")
+    assert command_error(["render", "a.csv", "--height", "3.2"]).contains("--height")
+    assert command_error(["render", "a.csv", "--highlight", "2147483648"]).contains("--highlight")
+    assert command_error(["render", "a.json", "--title", "x"]).contains("JSON")
+    assert command_error(["render", "a.csv", "--other", "x"]).contains("Unknown")
+}

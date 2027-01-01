@@ -1,0 +1,123 @@
+namespace chartur
+
+struct Palette {
+    bg: str
+    ink: str
+    muted: str
+    grid: str
+    rule: str
+    colors: Vec<str>
+}
+
+fn palette(theme: str) -> Palette {
+    if theme == "night" {
+        return Palette {bg:"#12232f",ink:"#f4f8fc",muted:"#b9c9d4",grid:"#334852",rule:"#7794a7",
+            colors:["#63dbc5","#ffad76","#a9b5ff","#ff8bac","#d6c35a","#6ac1ff","#cf9af3","#b4d282"]}
+    }
+    if theme == "ink" {
+        return Palette {bg:"#ffffff",ink:"#151515",muted:"#565656",grid:"#dddddd",rule:"#808080",
+            colors:["#222222","#585858","#767676","#323232","#616161","#464646","#2e2e2e","#737373"]}
+    }
+    if theme == "bold" {
+        return Palette {bg:"#fff8f1",ink:"#2a163a",muted:"#62566f",grid:"#e6dce1",rule:"#9f8295",
+            colors:["#713acf","#c23832","#0a7960","#1c62b4","#ad3072","#976409","#427226","#7f4647"]}
+    }
+    if theme == "nordic" {
+        return Palette {bg:"#f5f8fc",ink:"#122541",muted:"#50637b",grid:"#d9e2ec",rule:"#8d9eb2",
+            colors:["#2859b9","#bd4d4a","#197973","#976509","#7041a0","#2f738e","#904c66","#4a6728"]}
+    }
+    Palette {bg:"#fffdf8",ink:"#142c31",muted:"#526568",grid:"#e0e5df",rule:"#8c9f9e",
+        colors:["#00796b","#c45224","#5264bb","#a43569","#86630e","#3978a0","#745395","#52712d"]}
+}
+
+fn escape_xml(s: str) -> str {
+    if !(s.contains("&") || s.contains("<") || s.contains(">") || s.contains("\"") || s.contains("'")) {
+        return s.clone()
+    }
+    s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&apos;")
+}
+
+fn safe_text(s: str) -> bool {
+    for ch in s.chars() {
+        let c: u32 = ch
+        if c < 32 && c != 9 && c != 10 && c != 13 || c == 65534 || c == 65535 { return false }
+    }
+    true
+}
+
+fn text_width(s: str, size: f64) -> f64 {
+    let n = 0.0f64
+    for ch in s.chars() {
+        let c: u32 = ch
+        n += if c >= 32 && c <= 126 { ASCII_WIDTH[(c-32).to_u64()].to_f64() }
+            else if c >= 0x300 && c < 0x370 { 0.0 }
+            else if c < 256 { 750.0 }
+            else { 1070.0 }
+    }
+    n*size*0.00105
+}
+
+fn category_fit(s: str, size: f64, available: f64) -> str {
+    if text_width(s,size) <= available { return s.clone() }
+    // Preserve trailing identifiers in repeated prefixes such as district names.
+    let used = size*1.14
+    let right = s.len()
+    let last_word = right
+    // Keep an entire final word when it can identify a category on its own.
+    while last_word > 0 && s.byte(last_word-1) != 32 { last_word -= 1 }
+    if last_word > 0 && last_word < right {
+        let span = text_width(s[last_word..right],size)
+        if span+size*2.35 <= available {
+            let prefix = shorten(s[0..last_word].clone(),size,available-span)
+            if prefix.ends_with("…") {
+                prefix.push(s[last_word..right])
+                return move prefix
+            }
+        }
+    }
+    while right > 0 {
+        let start = s.floor_char_boundary(right-1)
+        let advance = text_width(s[start..right],size)
+        if used+advance > available*0.49 { break }
+        used += advance
+        right = start
+    }
+    let head = shorten(s[0..right].clone(),size,available-used+size*1.14)
+    head.push(s[right..s.len()])
+    move head
+}
+
+fn shorten(s: str, size: f64, available: f64) -> str {
+    if text_width(s,size) <= available { return s.clone() }
+    let at = 0u64
+    let used = size*1.14
+    while at < s.len() {
+        let next = at+1
+        while next < s.len() && !s.is_char_boundary(next) { next += 1 }
+        used += text_width(s[at..next],size)
+        if used > available { break }
+        at = next
+    }
+    let part = s[0..at].trim()
+    "${part}…"
+}
+
+fn write_text(mut svg: str, role: str, x: f64, y: f64, size: f64, color: str, anchor: str, weight: u64, content: str, attrs: str) {
+    if content.is_empty() { return }
+    svg.push("<text data-role=\"${role}\" x=\"${px(x)}\" y=\"${px(y)}\" font-size=\"${px(size)}\" fill=\"${color}\" text-anchor=\"${anchor}\" font-weight=\"${weight}\"${attrs}>${escape_xml(content)}</text>\n")
+}
+
+fn rule(mut svg: str, x: f64, y: f64, x2: f64, y2: f64, color: str, thickness: f64) {
+    svg.push("<path d=\"M${px(x)} ${px(y)}L${px(x2)} ${px(y2)}\" stroke=\"${color}\" stroke-width=\"${px(thickness)}\"/>\n")
+}
+// Conservative advance widths in thousandths of an em for the default sans stack.
+const ASCII_WIDTH: [u16; 95] = [
+    278,333,474,556,556,889,722,238,333,333,389,584,
+    278,333,278,278,556,556,556,556,556,556,556,556,
+    556,556,333,333,584,584,584,611,1015,722,722,722,
+    722,667,611,778,722,278,556,722,611,833,722,778,
+    667,778,722,667,611,722,667,944,667,667,611,333,
+    278,333,584,556,333,556,611,556,611,556,333,611,
+    611,278,278,556,278,889,611,611,611,611,389,556,
+    333,611,556,778,556,556,500,389,280,389,584
+]

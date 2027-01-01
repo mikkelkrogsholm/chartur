@@ -1,0 +1,64 @@
+namespace chartur
+
+pub struct Annotation {
+    pub row: u64
+    pub series: u64 = 0
+    pub text: str
+}
+
+pub struct Spec {
+    pub kind: str = "line"
+    pub theme: str = "paper"
+    pub title: str = ""
+    pub subtitle: str = ""
+    pub source: str = ""
+    pub note: str = ""
+    pub unit: str = ""
+    pub prefix: str = ""
+    pub locale: str = "en"
+    pub width: u64 = 960
+    pub height: u64 = 560
+    pub zero: bool = false
+    pub compact: bool = false
+    pub labels: bool = true
+    pub highlight: i32 = -1
+    pub x: str = ""
+    pub y: str = ""
+    pub x_label: str = ""
+    pub y_label: str = ""
+    pub annotations: Vec<Annotation> = []
+    pub reference: Option<f64> = .None
+    pub reference_label: str = ""
+}
+pub struct Series {
+    pub name: str = ""
+    pub values: Vec<f64> = []
+    pub valid: Vec<bool> = []
+}
+pub struct Chart {
+    pub spec: Spec
+    pub categories: Vec<str> = []
+    pub xs: Vec<f64> = []
+    pub series: Vec<Series> = []
+    pub error: str = ""
+}
+
+pub struct Output {
+    pub coverage: Coverage = Coverage {}
+    pub svg: str = ""
+    pub report: str = ""
+    pub error: str = ""
+}
+
+// Counts describe the rendered layout. Scatter has no categorical axis.
+@derive(Copy)
+pub struct Coverage {
+    pub shown: u64 = 0
+    pub full: u64 = 0
+    pub possible: u64 = 0
+    pub placed: u64 = 0
+    pub skipped_ticks: u64 = 0
+    pub shortened: u64 = 0
+    pub skipped_values: u64 = 0
+    pub missing_reference_label: bool = false
+}

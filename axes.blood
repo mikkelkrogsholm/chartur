@@ -1,0 +1,117 @@
+namespace chartur
+
+fn map_value(l: Layout, value: f64) -> f64 {
+    let fraction = (value-l.axis.lo)/(l.axis.hi-l.axis.lo)
+    if l.sideways { l.left+(l.right-l.left)*fraction }
+    else { l.bottom-(l.bottom-l.top)*fraction }
+}
+
+fn category_position(chart: Chart, l: Layout, row: u64) -> f64 {
+    let n = chart.categories.len()
+    let k = chart.spec.kind
+    if k == "scatter" {
+        return l.left+(l.right-l.left)*(chart.xs[row]-l.x_axis.lo)/(l.x_axis.hi-l.x_axis.lo)
+    }
+    let fraction = if n > 1 && (k == "difference" || k == "line" || k == "area" || k == "slope") {
+        row.to_f64()/(n-1).to_f64()
+    } else { (row.to_f64()+0.5)/n.to_f64() }
+    if l.sideways { l.top+(l.bottom-l.top)*fraction }
+    else { l.left+(l.right-l.left)*fraction }
+}
+
+// Bound a tick label without altering the data domain or the tick itself.
+// The first and last ticks get priority, then additional labels from left to right.
+fn x_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Coverage, mut issues: Vec<str>) {
+    let scatter = chart.spec.kind == "scatter"
+    let count = if scatter { l.x_axis.ticks.len() }
+        else if l.sideways { l.axis.ticks.len() } else { chart.categories.len() }
+    let n = std.num.max(count,1u64)
+    let label_limit = std.f64.max(l.category_cap,l.font*5.25)
+    let position: Vec<f64> = []
+    let names: Vec<str> = []
+    let widths: Vec<f64> = []
+    let max_label = 0.0f64
+    for i in 0..count {
+        let x = if scatter { l.left+(l.right-l.left)*(l.x_axis.ticks[i]-l.x_axis.lo)/(l.x_axis.hi-l.x_axis.lo) }
+            else if l.sideways { map_value(l,l.axis.ticks[i]) } else { category_position(chart,l,i) }
+        let name = if scatter { display_number(l.x_axis.ticks[i],l.x_axis.step,chart.spec.locale == "da") }
+            else if l.sideways { axis_label(chart.spec,l.axis.ticks[i],l.axis.step) } else { chart.categories[i].clone() }
+        let w = text_width(name,l.font)
+        max_label = std.f64.max(max_label,w)
+        let short = if scatter || l.sideways { name.clone() } else { category_fit(name,l.font,label_limit) }
+        let width = text_width(short,l.font)
+        let min_x = 3.0+width*0.5
+        let max_x = std.f64.max(min_x,l.w-3.0-width*0.5)
+        let center = if scatter || l.sideways { x } else if x < min_x { x+width*0.5 }
+            else if x > max_x { x-width*0.5 } else { x }
+        position.push(center)
+        names.push(move short)
+        widths.push(width)
+    }
+    if !scatter && !l.sideways && max_label > label_limit { issues.push("Shortened long category names on the x axis.") }
+    let shown = 0u64
+    let last = [0.0f64,0.0]
+    let stop = position[n-1]-widths[n-1]*0.5
+    let gap = l.font*0.51
+    for i in 0..count {
+        let lane = if l.stagger { i%2 } else { 0u64 }
+        let x = position[i]
+        let right = x+widths[i]*0.5
+        if x-widths[i]*0.5 < last[lane] || right > l.w-1.0 { continue }
+        if i > 0 && i < n-1 && (!l.stagger || lane == (n-1)%2) && right+gap > stop { continue }
+        let attrs = if scatter { " data-xtick=\"${std.json.encode(l.x_axis.ticks[i])}\"" }
+            else if l.sideways { " data-tick=\"${std.json.encode(l.axis.ticks[i])}\"" }
+            else { " data-category=\"$i\"" }
+        let target = if scatter || l.sideways { x } else { category_position(chart,l,i) }
+        let anchor = if x < target-0.01 { "end" } else if x > target+0.01 { "start" } else { "middle" }
+        if !l.sideways {
+            rule(mut svg,target,l.bottom+3.0,target,l.bottom+7.0,p.rule,1.0)
+        }
+        write_text(mut svg,"x",target,l.bottom+l.font*(1.93+1.43*lane.to_f64()),l.font,p.muted,anchor,400,names[i],attrs)
+        last[lane] = right+gap
+        shown += 1
+        if !scatter && !l.sideways {
+            coverage.shown += 1
+            if names[i] == chart.categories[i] { coverage.full += 1 }
+        }
+    }
+    if scatter || l.sideways { coverage.skipped_ticks = count-shown }
+    if shown < count { issues.push("Showing $shown of $count x labels to avoid collisions.") }
+}
+
+fn axes(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Coverage, mut issues: Vec<str>) {
+    let size = l.font
+    for v in l.axis.ticks {
+        let pos = map_value(l,v)
+        let stroke = if v == 0.0 { p.rule } else { p.grid }
+        let sw = if v == 0.0 { 1.4 } else { 1.0 }
+        if l.sideways {
+            rule(mut svg,pos,l.top,pos,l.bottom,stroke,sw)
+        } else {
+            rule(mut svg,l.left,pos,l.right,pos,stroke,sw)
+            let label = axis_label(chart.spec,v,l.axis.step)
+            write_text(mut svg,"y",l.left-12.0,pos+size*0.33,size,p.muted,"end",400,label," data-tick=\"${std.json.encode(v)}\"")
+        }
+    }
+    if l.sideways {
+        let rows = chart.categories.len()
+        let spacing = (l.bottom-l.top)/rows.to_f64()
+        let every = std.num.max(1u64,std.f64.ceil(size*1.4/spacing).to_u64())
+        let cropped = false
+        for i in 0..rows {
+            if i%every != 0 { continue }
+            let cat = chart.categories[i]
+            let name = category_fit(cat,size,l.left-l.pad-12.0)
+            coverage.shown += 1
+            if name == cat { coverage.full += 1 }
+            if name != cat { cropped = true }
+            let y = category_position(chart,l,i)
+            let active = chart.spec.highlight == i.to_i32()
+            let color = if active { p.ink } else { p.muted }
+            write_text(mut svg,"category",l.left-12.0,y+size*0.34,size,color,"end",if active { 700 } else { 400 },name," data-category=\"$i\"")
+        }
+        if cropped { issues.push("Shortened long category names on the y axis.") }
+        if every > 1 { issues.push("Showing a subset of row labels. Increase height for all rows.") }
+    }
+    x_labels(mut svg,chart,l,p,mut coverage,mut issues)
+}

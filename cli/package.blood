@@ -1,0 +1,7 @@
+Package {
+    name: "chartur_cli"
+    version: "0.1.0"
+    caps: [.Fs, .Stdio, .Env]
+    entry: "chartur_cli.main"
+    deps: [Dep { name: "chartur", source: .Path { path: ".." }, allow_ffi: true }]
+}

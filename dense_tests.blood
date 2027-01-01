@@ -1,0 +1,79 @@
+namespace chartur
+
+test "compact paths preserve extrema, source order and original endpoints" {
+    let c = parse_csv("x,a\nA,3\nB,10\nC,2\nD,-1\nE,4\nF,7\nG,6\nH,9\nI,2\nJ,8\nK,4", Spec { compact: true })
+    let d = dense_points(c, 2.9)
+    assert d.omitted == 5
+    assert d.keep.len() == 1
+    let visible = [i for i in 0..11 if d.keep[0][i]]
+    assert visible == [0u64, 1, 3, 7, 8, 10]
+    assert c.series[0].values[5] == 7.0 && c.categories.len() == 11
+}
+
+test "dense areas keep every gap, singleton and contiguous run boundary" {
+    let c = parse_csv("x,y\na,1\nb,1\nc,1\nd,1\ne,\nf,6\ng,\nh,2\ni,-5\nj,0\nk,8\nl,2\nm,\nn,3\no,3",
+        Spec { kind: "area", compact: true })
+    let d = dense_points(c, 1.0)
+    assert d.omitted == 3
+    let visible = [i for i in 0..15 if d.keep[0][i]]
+    assert visible == [0u64, 3, 5, 7, 8, 10, 11, 13, 14]
+}
+
+test "compact paths pin the highlighted row and per-series annotations" {
+    let c = parse_request(r#"{"compact":true,"highlight":4,
+        "annotations":[{"row":3,"series":1,"text":"Second"},{"row":5,"text":"First"}]}"#,
+        "x,a,b\na,1,1\nb,1,1\nc,1,1\nd,1,1\ne,1,1\nf,1,1\ng,1,1\nh,1,1\ni,1,1")
+    assert c.error == ""
+    let d = dense_points(c, 1.0)
+    assert d.omitted == 10
+    assert d.keep[0][4] && d.keep[1][4]
+    assert !d.keep[0][3] && d.keep[1][3]
+    assert d.keep[0][5] && !d.keep[1][5]
+}
+
+test "compact rendering is opt-in and skips sparse paths" {
+    let input = "x,a\na,1\nb,2\nc,3\nd,4"
+    assert dense_points(parse_csv(input, Spec {}), 1.0).keep.is_empty()
+    assert dense_points(parse_csv(input, Spec { compact: true }), 2.0).keep.is_empty()
+    let sparse = parse_csv("x,y\na,1\nb,\nc,2\nd,\ne,3", Spec { compact: true })
+    let d = dense_points(sparse, 1.0)
+    assert d.keep.is_empty() && d.omitted == 0
+}
+
+test "compact masks preserve extrema at the maximum supported input shape" {
+    let csv = "x,a,b,c,d,e,f,g,h\n"
+    csv.push(std.text.repeat("A,1,2,3,4,5,6,7,8\n", 10000))
+    let c = parse_csv(csv, Spec { compact: true })
+    let d = dense_points(c, 500.0)
+    // Each constant series keeps the first value per column and its final endpoint.
+    assert d.omitted == 75992
+    assert d.keep.len() == 8
+    for keep in d.keep {
+        assert keep.len() == 10000 && keep[0] && keep[9999]
+        for j in 0..500 { assert keep[j * 20] }
+    }
+}
+
+test "compact SVG and report preserve breaks, singleton, highlight and original counts" {
+    let csv = "x,y\n"
+    csv.push(std.text.repeat("A,7\n", 2048))
+    csv.push("B,\nC,11\nD,\n")
+    csv.push(std.text.repeat("E,5\n", 2048))
+    let c = parse_csv(csv, Spec { width: 360, height: 420, highlight: 123, kind: "area" })
+    let original = render(c)
+    assert original.error == ""
+    c.spec.compact = true
+    let out = render(c)
+    assert out.error == "" && out.svg.len() < original.svg.len()
+    let report = std.json.Cursor.new(out.report)
+    let vertices = report.field("vertices")?.as_u64()?
+    assert report.field("marks")?.as_u64()? == 4097
+    assert report.field("missing")?.as_u64()? == 2
+    assert vertices + report.field("omitted")?.as_u64()? == 4097
+    let line = out.svg.split("data-line=\"0\" d=\"")[1].split("\"")[0]
+    let area = out.svg.split("data-area=\"0\" d=\"")[1].split("\"")[0]
+    assert line.split("M").len() == 4 && area.split("Z").len() == 4
+    assert line.split("L").len() - 1 + 3 == vertices
+    assert out.svg.contains("data-row=\"123\"")
+    assert out.svg.contains("data-row=\"2049\"")
+}
