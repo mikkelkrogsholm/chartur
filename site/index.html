@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chartur — SVG charts in Blood · Grammar of Graphics</title>
+<meta name="description" content="Build responsive SVG charts from CSV or JSON. Try a visual Grammar of Graphics, download the offline studio or embed the Blood WebAssembly renderer in your site.">
+<link rel="canonical" href="https://mikkelkrogsholm.github.io/chartur/">
+<meta property="og:title" content="Chartur · Make a chart, layer by layer">
+<meta property="og:description" content="A visual Grammar of Graphics, written in Blood. Try it in your browser or take it offline.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://mikkelkrogsholm.github.io/chartur/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Chartur</a>
+<nav><a href="#embed">Embed</a><a href="https://github.com/mikkelkrogsholm/chartur">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div><small>01 / Chartur 0.2.0</small>
+<h1>Make a chart,<br><em>layer by layer.</em></h1>
+<p>Bring a CSV. Draw the observations, add a trend, then split the view into panels. Take your chart home as SVG or responsive HTML.</p>
+<div class="links"><a class="btn" href="Chartur.html">Open Studio ↗</a><a href="Grammar.html">Try Grammar →</a></div>
+<p class="quiet">Runs locally in your browser. No sign-up or data upload.</p></div>
+<div class="sample">
+<div class="switch" aria-label="Chart examples" role="group">
+<button aria-pressed="true" data-id="0">Range</button>
+<button aria-pressed="false" data-id="2">Trend</button>
+<button aria-pressed="false" data-id="3">Bars</button>
+<button aria-pressed="false" data-id="1">Panels</button>
+</div>
+<div id="chart" aria-live="polite"><a href="Grammar.html">Open the chart gallery</a></div>
+<div class="note"><span>Blood · WebAssembly</span><a id="save" hidden download>Save SVG ↓</a></div>
+</div></section>
+<section class="more"><small>02 / Explore</small><h2>One dataset. Three perspectives.</h2>
+<p>Sixteen students, two different exams. A trend that looks convincing across the whole class reverses when you split the results by exam.</p>
+<a class="btn light" href="Reversal.html">Explore the reversal →</a></section>
+<section id="embed"><div><small>03 / For developers</small><h2>On your own page.</h2>
+<p>Save the module next to your HTML and serve both over HTTP. The built-in Blood WebAssembly engine redraws the chart as its container changes size.</p>
+<div class="links"><a href="chartur.mjs" download>Get chartur.mjs ↓</a><a href="https://github.com/mikkelkrogsholm/chartur/blob/main/docs/web.md">Web API ↗</a></div></div>
+<pre><code>&lt;div id="orders"&gt;&lt;/div&gt;
+&lt;script type="module"&gt;
+  import { mount } from './chartur.mjs'
+
+  mount(document.querySelector('#orders'), {
+    type: 'line',
+    title: 'Daily orders',
+    categories: ['Mon', 'Tue', 'Wed'],
+    series: [{ name: 'Orders', values: [12, 18, 14] }]
+  })
+&lt;/script&gt;</code></pre></section>
+</main>
+<footer><span>Chartur · Built with <a href="https://blood-lang.org/">Blood</a> by <a href="https://github.com/mikkelkrogsholm">Mikkel Krogsholm</a></span><nav><a href="https://github.com/mikkelkrogsholm/chartur/releases/tag/v0.2.0">Downloads</a><a href="../kontur/">Kontur</a><a href="../fontur/">Fontur</a></nav></footer>
+<script type="module" src="demo.js"></script>
+</body></html>

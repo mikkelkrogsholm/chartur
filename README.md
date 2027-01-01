@@ -1,8 +1,14 @@
-# Chartur
+# Chartur 0.2.0
 
-**A Grammar of Graphics in Blood.** Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
+[![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[Studio](Chartur.html) · [Grammar editor](Grammar.html) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [Verification](docs/verification-02.md)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.2.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+
+**A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
+
+[Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [Verification](docs/verification-02.md)
+
+## One table, two trends
 
 ![Return rate against queue length at two shifts. The morning trend is steeper. Circle area represents visitors.](docs/queues.svg)
 
@@ -15,7 +21,7 @@ build/chartur render examples/grammar/queues.csv --spec examples/grammar/queues.
 build/chartur inspect examples/grammar/queues.csv --spec examples/grammar/queues.json
 ```
 
-Try [One class, two exams](Reversal.html). Add a fitted line, then split the same data by exam. Both groups slope upward even though the combined line slopes downward. Download any step as JSON and open it in Grammar. The [source CSV](examples/grammar/reversal.csv) is synthetic.
+Try [One class, two exams](https://mikkelkrogsholm.github.io/chartur/Reversal.html). Add a fitted line, then split the same data by exam. Both groups slope upward even though the combined line slopes downward. Download any step as JSON and open it in Grammar. The [source CSV](examples/grammar/reversal.csv) is synthetic.
 
 ## Compose a chart
 
