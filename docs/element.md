@@ -1,6 +1,6 @@
 # Chartur in one file
 
-[Download chartur.js](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Try two charts](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Download the starter ZIP](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.0/Chartur-Embed.zip)
+[Download chartur.js](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Try two charts](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Download the starter ZIP](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.1/Chartur-Embed.zip)
 
 Put `chartur.js` beside your HTML. Load it once per page. The classic script registers the `chartur-chart` custom element and includes the Blood WebAssembly engine. The JavaScript wrapper handles browser events, fetching and responsive layout. No build step or external runtime dependencies are required.
 

@@ -26,6 +26,9 @@ h2{font-size:1.1rem;margin:0}
 footer{padding-top:20px;border-top:1px solid #aebdb6;margin-top:2rem}
 code{font-size:.92em;overflow-wrap:anywhere}
 @media(max-width:850px){.pair,.note{grid-template-columns:minmax(0,1fr)}}
+chartur-chart:not(:defined) .fallback{margin:0;padding:1rem;background:#e6eadc;border-left:4px solid #217254;overflow-wrap:anywhere}
+.pair chartur-chart:not(:defined){grid-column:1/-1}
+.pair chartur-chart+chartur-chart:not(:defined){display:none}
 </style>
 <header><b>Chartur</b><span>Linked charts &nbsp; / &nbsp; Field notes 01</span></header>
 <main>
@@ -33,6 +36,7 @@ code{font-size:.92em;overflow-wrap:anywhere}
 <p>Choose Harbor in either chart. The first chart shows how much smaller the SVG gets. The second shows what happens to its colors. Point, tap or use Tab and the arrow keys to follow one picture across both charts.</p>
 <div class="pair">
 <chartur-chart link="kontur" table type="horizontal" title="SVG size in kB" x="Picture" y="Original,Fit" height="385">
+<p class="fallback"><noscript>Enable JavaScript to display the charts. </noscript>If the charts don’t appear, <a href="https://mikkelkrogsholm.github.io/chartur/#embed">download chartur.js</a>, place it beside this HTML file and reload.</p>
 <script type="text/csv">
 Picture,Original,Fit
 Puffin,8.028,8.028

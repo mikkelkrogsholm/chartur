@@ -12,10 +12,12 @@ chartur-chart{display:block;margin:28px 0 42px;min-width:0}
 chartur-chart::part(summary){color:#123e36;background:#e6eadc;border-radius:.4rem}
 chartur-chart::part(summary):hover{background:#dce4d0}
 a{color:inherit}code{font-size:.92em}
+chartur-chart:not(:defined) .fallback{margin:0;padding:1rem;background:#e6eadc;border-left:4px solid #217254;overflow-wrap:anywhere}
 </style>
 <h1>Read the numbers behind each chart.</h1>
 <p>Point at a reading or tap it to see its values. With a keyboard, Tab to the chart and use the arrow keys. Escape hides the values. Open <strong>View data</strong> to compare all rows.</p>
 <chartur-chart inspect table type="line" title="Orders climb through spring" x="month" y="orders" theme="auto" height="380" source="Illustrative data">
+<p class="fallback"><noscript>Enable JavaScript to display the charts. </noscript>If the charts don’t appear, <a href="https://mikkelkrogsholm.github.io/chartur/#embed">download chartur.js</a>, place it beside this HTML file and reload.</p>
 <script type="text/csv">
 month,orders
 Jan,120

@@ -1,8 +1,8 @@
-# Chartur 0.8.0
+# Chartur 0.8.1
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.1/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
@@ -129,7 +129,12 @@ Download or copy **Chartur.html** and open it in a browser. The file contains th
 
 ## Run the CLI
 
-The local Linux ARM64 distribution includes `build/chartur`. Build from source on other platforms with the toolchain below.
+The [Linux ARM64 archive](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.1/chartur-0.8.1-linux-arm64.tar.gz) contains a single executable called `chartur`. Extract it and run `./chartur` from the extraction directory. To use the commands below, place the archive in the project root and extract it under `build`. On other platforms build from source with the toolchain below.
+
+```sh
+mkdir -p build
+tar -xzf chartur-0.8.1-linux-arm64.tar.gz -C build
+```
 
 ```sh
 build/chartur render examples/bridge.json -o bridge.svg
