@@ -35,10 +35,13 @@ pub fn fit(chart: Chart) -> Plan {
     let plan = Plan {}
     let copy = chart.clone()
     let candidates = "["
-    let widths = [w,w,480u64,680,960,1200,1600,2400]
-    let heights = [h,std.num.min(1600u64,h+200),480,520,560,680,900,1600]
+    let widths = [w,w,480u64,680,960,1200,1600,2400,1440,1920]
+    let heights = [h,std.num.min(1600u64,h+200),480,520,560,680,900,1600,1440,std.num.max(h,640u64)]
+    // A wide or square plot can open a gap beside a note where enlarging
+    // both dimensions did not. Try those shapes only for annotated charts.
+    let limit = if chart.spec.annotations.is_empty() { widths.len()-2 } else { widths.len() }
     let attempts = 0u64
-    for i in 0..widths.len() {
+    for i in 0..limit {
         let width = widths[i]
         let height = heights[i]
         if width < w || height < h { continue }

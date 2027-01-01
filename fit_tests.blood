@@ -1,0 +1,41 @@
+namespace chartur
+
+test "tall plots preserve long category names and the original size stays unchanged" {
+    let c = Chart {spec:Spec {kind:"bar",width:720,height:540},series:[Series {name:"Cost"}]}
+    for i in 0..20 {
+        c.categories.push("Operating expenses for site $i")
+        c.series[0].values.push(i.to_f64()*2.0)
+    }
+    let small = render(c)
+    assert small.error.is_empty() && small.coverage.full < 20
+    assert !small.svg.contains("rotate(")
+    let plan = fit(c)
+    assert plan.error.is_empty() && plan.report.contains("\"fullCoverage\":true")
+    assert render(c).svg == small.svg
+    c.spec.width = plan.width
+    c.spec.height = plan.height
+    let tall = render(c)
+    assert tall.coverage.full == 20 && tall.coverage.shown == 20
+    assert tall.svg.contains("rotate(-90 ")
+    for name in c.categories { assert tall.svg.contains(">$name</text>") }
+    let svg = ""
+    let l = layout(c,palette(c.spec.theme),mut svg)
+    assert l.bottom-l.top >= l.h*0.5
+}
+
+test "an alternate aspect ratio can place a note and reference that compete for space" {
+    let c = Chart {
+        spec:Spec {kind:"line",title:"Q",width:740,height:510,reference:.Some(0.0),
+            reference_label:"Baseline",annotations:[Annotation {row:1,text:"Peak during construction"}]},
+        categories:["0","1","2","3","4","5","6","7","8","9","10","11"],
+        series:[Series {name:"A0",values:[-5.0,2.0,-2.0,5.0,1.0,-3.0,4.0,0.0,-4.0,3.0,-1.0,-5.0]},
+            Series {name:"A1",values:[-2.0,5.0,1.0,-3.0,4.0,0.0,-4.0,3.0,-1.0,-5.0,2.0,-2.0]}]
+    }
+    let plan = fit(c)
+    assert plan.error.is_empty() && plan.width == 1920 && plan.height == 640
+    assert fit(c).report == plan.report
+    c.spec.width = plan.width
+    c.spec.height = plan.height
+    let out = render(c)
+    assert out.error.is_empty() && complete(out.coverage,1)
+}

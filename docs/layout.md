@@ -22,6 +22,10 @@ Run `build/chartur inspect examples/bridge.json` to see the decisions behind one
 
 Chartur starts with the requested size and tries an extra 200 pixels of height at the same width, subject to the 1,600 pixel height limit. It then tries 480 × 480, 680 × 520, 960 × 560, 1200 × 680, 1600 × 900 and 2400 × 1600, skipping duplicates and sizes that shrink either dimension.
 
+If an annotated chart still has incomplete coverage, the planner also tries a square layout at 1440 × 1440 and a wide layout at 1920 pixels across with the greater of 640 pixels and the requested height. Changing the aspect ratio can leave room beside a point for its note. The same rules for duplicates and minimum dimensions apply. The planner tests at most ten sizes.
+
+For classic charts with 2–32 categories on the x axis, two staggered rows can make room for more names. If even two rows would shorten names, Chartur can rotate the labels 90 degrees counterclockwise at the original font size. This requires at least three font sizes between adjacent ticks and enough height for the longest name to take at most a quarter of the plot. The same layout rules apply when rendering a size directly.
+
 The first difference in this list determines which layout wins.
 
 1. More notes placed

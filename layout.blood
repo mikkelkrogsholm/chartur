@@ -1,5 +1,8 @@
 namespace chartur
 
+@derive(Copy)
+enum CategoryLayout { Single, Staggered, Vertical }
+
 struct Layout {
     scale: str = "linear"
     banded: bool = false
@@ -15,7 +18,7 @@ struct Layout {
     x_axis: Axis
     sideways: bool
     direct: bool
-    stagger: bool = false
+    names: CategoryLayout = .Single
     category_cap: f64 = 0.0
     warnings: Vec<str> = []
 }
@@ -333,7 +336,7 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
     }
     // Score available category bandwidth before committing the axes. For
     // moderate density a second label row costs less than losing categories.
-    let stagger = false
+    let names: CategoryLayout = .Single
     let label_limit = if rows <= 1 { w-2.0*pad } else { std.f64.min((w-2.0*pad)*0.41,font*30.0) }
     if !sideways && s.kind != "scatter" && rows >= 2 && rows <= 32 {
         let edges = s.kind != "bar" && s.kind != "stacked"
@@ -353,8 +356,14 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
         let end_pad = if edges { 0.0 } else { step*0.5 }
         if end_width*0.5 > w-right+end_pad-5.0 && end_width < step*1.6 { crowded = true }
         let available = (right-left)/(steps.to_f64()+1.0)*2.0-min_gap
-        if crowded && bottom-top > font*9.0 && available >= font*2.35 {
-            stagger = true
+        // Preserve the full font size when even two rows would shorten names.
+        // Leave at least three quarters of the plot height for marks.
+        if crowded && max_width > std.f64.max(available,font*5.25) &&
+            step >= 3.0*font && max_width <= (bottom-top)*0.25 {
+            names = .Vertical
+            bottom -= max_width
+        } else if crowded && bottom-top > font*9.0 && available >= font*2.35 {
+            names = .Staggered
             bottom -= font*1.43
             label_limit = std.f64.min(label_limit,available)
             let reserve = std.f64.min(max_width,label_limit)*0.5+4.0
@@ -363,5 +372,5 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
             left = std.f64.max(left,reserve-band_pad)
         }
     }
-    Layout {stagger:stagger,category_cap:label_limit,w:w,h:h,pad:pad,font:font,left:left,top:top,right:right,bottom:bottom,axis:move axis,x_axis:move x_axis,sideways:sideways,direct:direct,warnings:move issues}
+    Layout {names:names,category_cap:label_limit,w:w,h:h,pad:pad,font:font,left:left,top:top,right:right,bottom:bottom,axis:move axis,x_axis:move x_axis,sideways:sideways,direct:direct,warnings:move issues}
 }
