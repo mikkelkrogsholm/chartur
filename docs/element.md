@@ -1,6 +1,6 @@
 # Chartur in one file
 
-[Download chartur.js](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Try two charts](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Download the starter ZIP](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.5.0/Chartur-Embed.zip)
+[Download chartur.js](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Try two charts](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Download the starter ZIP](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.6.0/Chartur-Embed.zip)
 
 Put `chartur.js` beside your HTML. Load it once per page. The classic script registers the `chartur-chart` custom element and includes the Blood WebAssembly engine. The JavaScript wrapper handles browser events, fetching and responsive layout. No build step or external runtime dependencies are required.
 
@@ -15,7 +15,7 @@ Save this as `index.html`. Open the file directly in a modern browser with WebAs
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orders</title>
 <script defer src="./chartur.js"></script>
-<chartur-chart type="line" title="Monthly orders" theme="auto" x="month" y="orders">
+<chartur-chart table type="line" title="Monthly orders" theme="auto" x="month" y="orders">
   <script type="text/csv">
 month,orders
 Jan,120
@@ -27,6 +27,14 @@ Mar,155
 ```
 
 Use one child script of type `text/csv` or `application/json` per chart. JSON accepts a complete [chart specification](../examples/grammar/venues.json), including layers and facets. To add content dynamically, set the child script's `textContent`. When generating HTML on the server, escape literal less-than signs in embedded JSON as `\u003c` so text cannot close a script tag.
+
+## Read the values
+
+Add the boolean `table` attribute to place a **View data** disclosure below the SVG. Press Enter or Space on the disclosure, then Tab to the scrollable region. Arrow keys move through wide or long tables. The chart title identifies the table, and every row and column has a header. With `locale="da"`, the control reads **Vis data** and missing cells read **Mangler**.
+
+The table preserves input order, including interleaved facets, ISO dates and numeric X coordinates. For a layered chart it shows source values alongside the statistics used by the marks. A rolling mean stays missing until the window is complete. Give the layer a descriptive `label` to name its column.
+
+Use `::part(summary)` and `::part(table)` to style the disclosure and table. Remove the attribute to turn it off. As with other boolean HTML attributes, `table="false"` still turns it on. The table stays out of `toSVG()`. A failed data update removes the table until a successful update, while the component identifies the last good drawing.
 
 ## Load a file or endpoint
 
@@ -64,4 +72,6 @@ For direct programmatic rendering, use the [ES module](web.md). Sites with restr
 
 ## Verification
 
-Run `./build.sh` and `node tests/element.cjs` with the [browser test prerequisites](../README.md#build-and-verify). The browser tests exercise the offline starter, remote CSV and JSON, theme changes, resizing, removal and reconnection, refresh, failed requests and responses arriving out of order.
+Run `./build.sh`, `node tests/element.cjs` and `node tests/table.cjs` with the [browser test prerequisites](../README.md#build-and-verify). The browser tests exercise the offline starter, remote CSV and JSON, theme changes, resizing, removal and reconnection, refresh, failed requests and responses arriving out of order.
+
+Calculated cells show ≈ when the displayed value is rounded for readability. The full value is available in the cell title and its numeric `data-value` attribute. Input values keep their precision.

@@ -16,24 +16,58 @@ const mounts = new WeakMap();
 
 // Store the validated input, independent of subsequent edits by the caller.
 // Validate strings as supplied so Blood can detect duplicate keys and bad numbers.
-function snapshot(spec, csv) {
+function snapshot(spec, csv, table) {
   const source = typeof spec === 'string' ? spec : JSON.stringify(spec, (_, value) => {
     if (typeof value === 'number' && !Number.isFinite(value)) throw Error('Non-finite number');
     return value;
   });
-  const result = render(source, csv);
+  const result = engine(source, csv, table ? 'table' : 'svg');
   return {spec:JSON.parse(source.trimStart()), csv, result};
+}
+
+// The fragment comes exclusively from the escaped Blood table writer.
+// Parse as XML in an inert document. All user-supplied values are text.
+function disclosure(doc, fragment, svg) {
+  const parser = new doc.defaultView.DOMParser();
+  const tree = parser.parseFromString('<div xmlns="http://www.w3.org/1999/xhtml">'+fragment+'</div>', 'application/xhtml+xml');
+  const root = tree.documentElement.firstElementChild;
+  if (root?.localName !== 'details' || !root.querySelector('section > table > caption'))
+    throw Error('Invalid Chartur table');
+  const details = doc.importNode(root,true);
+  details.lang = svg.getAttribute('lang');
+  details.setAttribute('data-chartur-table','');
+  const summary = details.querySelector('summary');
+  summary.setAttribute('part','summary');
+  const label = summary.textContent+' · '+details.querySelector('caption').textContent;
+  summary.setAttribute('aria-label',label);
+  details.querySelector('section').setAttribute('aria-label',label);
+  details.querySelector('table').setAttribute('part','table');
+  const style = doc.createElement('style');
+  style.textContent = `
+    details[data-chartur-table]{margin:.5rem 0;max-width:100%;font:normal 1rem/1.5 system-ui,sans-serif}
+    [data-chartur-table] summary{cursor:pointer;padding:.6rem .8rem;font-weight:600;list-style-position:inside}
+    [data-chartur-table] section{overflow:auto;max-height:60vh}
+    [data-chartur-table] :focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+    [data-chartur-table] table{width:100%;border-spacing:0;font:inherit;font-variant-numeric:tabular-nums;color:CanvasText;background:Canvas}
+    [data-chartur-table] caption{padding:.75rem;text-align:start;font-weight:600;overflow-wrap:anywhere}
+    [data-chartur-table] :is(th,td){padding:.5rem .75rem;border-bottom:1px solid GrayText;text-align:end;white-space:nowrap}
+    [data-chartur-table] th:first-child{text-align:start}
+    [data-chartur-table] thead th{position:sticky;top:0;background:Canvas}
+  `;
+  details.append(style);
+  return details;
 }
 
 export function mount(element, spec, options = {}) {
   const doc = element?.ownerDocument;
   const win = doc?.defaultView;
   if (!win || !(element instanceof win.HTMLElement)) throw TypeError('Expected an HTML container');
-  const {csv = '', responsive = true, onError} = options;
+  const {csv = '', responsive = true, table = false, onError} = options;
+  if (typeof table !== 'boolean') throw TypeError('Expected a boolean for table');
   if (typeof responsive !== 'boolean') throw TypeError('Expected a boolean for responsive');
   if (onError !== undefined && typeof onError !== 'function') throw TypeError('Expected a function for onError');
 
-  let current, svg, report, error = null;
+  let current, svg, details, report, error = null;
   let observer, removal, frame, destroyed = false;
   function active() {
     if (destroyed) throw Error('This chart has been destroyed');
@@ -57,7 +91,19 @@ export function mount(element, spec, options = {}) {
       next.style.height = 'auto';
     }
     // Commit only after the new input and layout have succeeded.
-    element.replaceChildren(next);
+    if (table && input === current) {
+      // Only the SVG depends on the available width. Leave keyboard focus,
+      // scroll position and the open state of the disclosure untouched.
+      svg.replaceWith(next);
+    } else if (table) {
+      const data = disclosure(doc,input.result.table,next);
+      delete input.result.table;
+      const focus = details?.querySelector('summary:focus,section:focus')?.localName;
+      data.open = details?.open ?? false;
+      element.replaceChildren(next,data);
+      details = data;
+      if (focus) data.querySelector(focus)?.focus({preventScroll:true});
+    } else element.replaceChildren(next);
     current = input;
     svg = next;
     report = result.report;
@@ -66,8 +112,14 @@ export function mount(element, spec, options = {}) {
   }
   function update(nextSpec, nextCsv = '') {
     active();
-    const next = snapshot(nextSpec,nextCsv);
-    return draw(next,widthFor(next));
+    try {
+      const next = snapshot(nextSpec,nextCsv,table);
+      return draw(next,widthFor(next));
+    } catch (cause) {
+      details?.remove();
+      details = null;
+      throw cause;
+    }
   }
   function resize() {
     active();
@@ -84,7 +136,8 @@ export function mount(element, spec, options = {}) {
     if (frame !== undefined) win.cancelAnimationFrame(frame);
     if (mounts.get(element) === handle) mounts.delete(element);
     if (svg?.parentNode === element) svg.remove();
-    current = svg = null;
+    if (details?.parentNode === element) details.remove();
+    current = svg = details = null;
   }
   const handle = {
     get report() { return report },

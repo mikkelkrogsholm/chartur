@@ -21,7 +21,7 @@ async function loadText(url,signal) {
 }
 
 class CharturChart extends HTMLElement {
-  static get observedAttributes() { return [...inputs,...fields] }
+  static get observedAttributes() { return [...inputs,...fields,'table'] }
   constructor() {
     super()
     const root = this.attachShadow({mode:'open'})
@@ -68,7 +68,9 @@ class CharturChart extends HTMLElement {
     copy.removeAttribute('style')
     return new XMLSerializer().serializeToString(copy)
   }
-  _fail(error) {
+  _fail(error,resize=false) {
+    // A resize failure leaves the matching drawing and data intact.
+    if (!resize) this._host.querySelector('details[data-chartur-table]')?.remove()
     this._error = error
     this._status.textContent = (this.report ? 'Showing previous chart. ' : '') + error.message
     this.dispatchEvent(new CustomEvent('chartur-error',{detail:error,bubbles:true}))
@@ -115,8 +117,10 @@ class CharturChart extends HTMLElement {
         if (!parsed || typeof parsed!=='object' || Array.isArray(parsed)) throw Error('Expected a chart object')
         spec = {...parsed,...overrides}
       }
-      if (this._chart) this._chart.update(spec,csv)
-      else this._chart = mount(this._host,spec,{csv,onError:e=>this._fail(e)})
+      const table = this.hasAttribute('table')
+      if (this._chart && this._table === table) this._chart.update(spec,csv)
+      else this._chart = mount(this._host,spec,{csv,table,onError:e=>this._fail(e,true)})
+      this._table = table
       this._error = null
       this._status.textContent = ''
       this.dispatchEvent(new CustomEvent('chartur-ready',{detail:this.report,bubbles:true}))

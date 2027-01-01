@@ -2,7 +2,7 @@ namespace chartur
 
 // Compile before laying out any panel. Statistics consume only the rows of
 // their own panel. Domains include every visible channel, including band edges.
-fn render_layers(c: Chart, mut svg: str, observations: u64) -> Output {
+fn render_layers(c: Chart, mut svg: str, observations: u64, mut extra: EmbeddedTable) -> Output {
     let s = c.spec
     let p = layer_colors(c)
     let f = layer_frame(c,p,mut svg)
@@ -164,5 +164,6 @@ fn render_layers(c: Chart, mut svg: str, observations: u64) -> Output {
         report.push(",\"sizeScale\":{\"field\":${std.json.encode(channel)},\"max\":${std.json.encode(peak)},\"radius\":${std.json.encode(radius)}}")
     }
     report.push(",\"recipe\":${std.json.encode(s.recipe)},\"scale\":\"${s.scale}\",\"columns\":$columns,\"layerValues\":$elements,\"panels\":$reports}")
+    if extra.enabled { extra.columns = table_columns(c,panels) }
     Output {svg:svg.clone(),report:move report,coverage:coverage}
 }

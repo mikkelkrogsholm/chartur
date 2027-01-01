@@ -57,18 +57,28 @@ fn result_report(chart: Chart, l: Layout, bytes: u64, placed: u64, issues: Vec<s
 // All file and UI effects belong to callers. The same renderer runs in the
 // native CLI, the WebAssembly module and any Blood program importing Chartur.
 pub fn render(chart: Chart) -> Output {
+    let extra = EmbeddedTable {}
+    render_request(chart,mut extra)
+}
+
+fn render_request(chart: Chart, mut extra: EmbeddedTable) -> Output {
     let error = valid_chart(chart)
     if !error.is_empty() { return reject(error) }
     if chart.spec.date_x && chart.xs.is_empty() {
         let copy = chart.clone()
         prepare_dates(mut copy)
         if !copy.error.is_empty() { return reject(copy.error) }
-        return render_validated(copy)
+        return draw_validated(copy,mut extra)
     }
-    render_validated(chart)
+    draw_validated(chart,mut extra)
 }
 
 fn render_validated(chart: Chart) -> Output {
+    let extra = EmbeddedTable {}
+    draw_validated(chart,mut extra)
+}
+
+priv fn draw_validated(chart: Chart, mut extra: EmbeddedTable) -> Output {
     let s = chart.spec
     let p = palette(s.theme)
     let rows = chart.categories.len()
@@ -126,8 +136,8 @@ fn render_validated(chart: Chart) -> Output {
     svg.push("<title>${struktur.escape_xml(name)}</title><desc>${struktur.escape_xml(desc)}</desc>\n")
     svg.push("<rect width=\"${s.width}\" height=\"${s.height}\" fill=\"${p.bg}\"/>\n")
     if s.kind == "layers" {
-        if s.recipe.is_empty() { return render_layers(chart,mut svg,count) }
-        return render_layers(expand_recipe(chart),mut svg,count)
+        if s.recipe.is_empty() { return render_layers(chart,mut svg,count,mut extra) }
+        return render_layers(expand_recipe(chart),mut svg,count,mut extra)
     }
     let l = layout(chart,p,mut svg)
     if l.right-l.left < 80.0 || l.bottom-l.top < 65.0 { return reject("Insufficient plot space. Increase width or height, or shorten labels.") }

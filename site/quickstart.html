@@ -2,17 +2,20 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chartur · Single-file installation</title>
+<title>Chartur · Two charts with accessible data tables</title>
+<link rel="icon" href="data:,">
 <script defer src="./chartur.js"></script>
 <style>
 body{max-width:920px;margin:6vh auto;padding:0 4%;font:17px/1.5 system-ui;color:#123e36;background:#f6f6ed}
 h1{font:normal clamp(38px,6vw,66px)/1.07 Georgia;letter-spacing:-.04em}
-chartur-chart{display:block;margin:28px 0}
+chartur-chart{display:block;margin:28px 0 42px;min-width:0}
+chartur-chart::part(summary){color:#123e36;background:#e6eadc;border-radius:.4rem}
+chartur-chart::part(summary):hover{background:#dce4d0}
 a{color:inherit}code{font-size:.92em}
 </style>
-<h1>One script. Two charts.</h1>
-<p>Save <a href="chartur.js" download>chartur.js</a> next to <a href="quickstart.html" download>this HTML file</a>. Open the page straight from disk. Edit the values in the source to try your own data.</p>
-<chartur-chart type="line" title="Orders climb through spring" x="month" y="orders" theme="auto" height="380" source="Illustrative data">
+<h1>Read the numbers behind each chart.</h1>
+<p>Open <strong>View data</strong> below either chart. With a keyboard, focus the control and press Enter. Tab to the table and use the arrow keys to scroll.</p>
+<chartur-chart table type="line" title="Orders climb through spring" x="month" y="orders" theme="auto" height="380" source="Illustrative data">
 <script type="text/csv">
 month,orders
 Jan,120
@@ -22,7 +25,8 @@ Apr,225
 May,290
 </script>
 </chartur-chart>
-<chartur-chart>
+<p>The second chart shows daily visits with a fitted trend. Compare the observed and fitted values side by side in its table.</p>
+<chartur-chart table>
 <script type="application/json">
 {
   "type":"layers","title":"Daily visits and their trend","height":380,
@@ -33,4 +37,6 @@ May,290
 }
 </script>
 </chartur-chart>
+<h2>Try your own data</h2>
+<p>Save <a href="chartur.js" download>chartur.js</a> next to <a href="quickstart.html" download>this HTML file</a>. Open the page straight from disk. Add <code>table</code> to a <code>&lt;chartur-chart&gt;</code> tag to include the data.</p>
 </html>

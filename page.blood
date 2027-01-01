@@ -23,7 +23,95 @@ th:first-child{text-align:left}
 thead{position:sticky;top:0;background:#f0f3f5}
 </style>"#
 
-priv fn table(mut html: str, chart: Chart, name: str) {
+priv fn table_name(chart: Chart) -> str {
+    let s = chart.spec
+    if s.title.is_empty() { struktur.escape_xml("${s.kind} · ${chart.series[0].name}") } else { struktur.escape_xml(s.title) }
+}
+
+// In an embedded chart keep the source columns and append each statistical
+// layer's plotted values. Map panel-local rows back to their input positions.
+struct EmbeddedTable {
+    enabled: bool = false
+    columns: Vec<Series> = []
+}
+
+fn table_columns(chart: Chart, panels: Vec<Panel>) -> Vec<Series> {
+    let s = chart.spec
+    let layers: Vec<u64> = []
+    let derived: Vec<Series> = []
+    let n = chart.categories.len()
+    for j in 0..s.layers.len() {
+        let layer = s.layers[j]
+        if layer.stat == "identity" { continue }
+        // A line with matching points represents a single derived column.
+        let repeated = for k in layers {
+            let prev = s.layers[k]
+            if prev.y == layer.y && prev.y2 == layer.y2 && prev.size == layer.size &&
+                prev.stat == layer.stat && prev.window == layer.window && prev.label == layer.label {
+                break true
+            }
+        } else { false }
+        if repeated { continue }
+        layers.push(j)
+        let band = layer.mark == "band"
+        let title = if band && layer.label.is_empty() { layer.stat.clone() } else { layer_title(layer) }
+        let label = if band { "$title · ${layer.y}" } else { title.clone() }
+        derived.push(Series {name:move label,values:Vec.filled<f64>(n,0.0),valid:Vec.filled<bool>(n,false)})
+        if band {
+            derived.push(Series {name:"$title · ${layer.y2}",values:Vec.filled<f64>(n,0.0),valid:Vec.filled<bool>(n,false)})
+        }
+    }
+    if !layers.is_empty() {
+        for panel in panels {
+            let row = 0u64
+            for i in 0..n {
+                if !s.facet.is_empty() && s.facet[i] != panel.name { continue }
+                let col = 0u64
+                for j in layers {
+                    let line = panel.data.series[j]
+                    let present = valid_at(line,row)
+                    derived[col].values[i] = line.values[row]
+                    derived[col].valid[i] = present
+                    col += 1
+                    if s.layers[j].mark == "band" {
+                        derived[col].values[i] = panel.other[j].values[row]
+                        derived[col].valid[i] = present
+                        col += 1
+                    }
+                }
+                row += 1
+            }
+        }
+    }
+    move derived
+}
+
+fn append_table(mut html: str, chart: Chart, extra: EmbeddedTable) {
+    table(mut html,chart,table_name(chart),extra.columns)
+}
+
+priv fn table_cell(mut html: str, line: Series, row: u64, da: bool, units: bool, prefix: str, suffix: str, calculated: bool) {
+    if !valid_at(line,row) { html.push(if da { "<td>Mangler</td>" } else { "<td>Missing</td>" }) }
+    else if calculated {
+        let v = line.values[row]
+        let abs = std.f64.abs(v)
+        let raw = exact_number(v,false)
+        let places = if abs < 1e-6 || abs >= 100000.0 { 0u64 } else {
+            (5.0-std.f64.floor(std.f64.log10(abs))).to_u64()
+        }
+        let compact = if abs < 1e-6 || abs > 1e12 { raw.clone() } else { fixed_decimal(v,places) }
+        let display = if da { compact.replace(".",",") } else { compact.clone() }
+        if raw == compact { html.push("<td>$prefix$display$suffix</td>") }
+        else {
+            let full = exact_number(v,da)
+            html.push("<td data-value=\"$raw\" title=\"$prefix$full$suffix\">≈ $prefix$display$suffix</td>")
+        }
+    }
+    else if units { html.push("<td>$prefix${exact_number(line.values[row],da)}$suffix</td>") }
+    else { html.push("<td>${exact_number(line.values[row],da)}</td>") }
+}
+
+priv fn table(mut html: str, chart: Chart, name: str, derived: Vec<Series>) {
     let s = chart.spec
     let da = s.locale == "da"
     let numeric = s.kind == "scatter" || (s.kind == "layers" && !s.date_x && !chart.xs.is_empty())
@@ -43,17 +131,14 @@ priv fn table(mut html: str, chart: Chart, name: str) {
         let label = if chart.series[j].name.is_empty() { "#${j+1}" } else { struktur.escape_xml(chart.series[j].name) }
         html.push("<th scope=\"col\">$label</th>")
     }
+    for line in derived { html.push("<th scope=\"col\">${struktur.escape_xml(line.name)}</th>") }
     html.push("</tr></thead><tbody>\n")
     for i in 0..chart.categories.len() {
         html.push("<tr><th scope=\"row\">${struktur.escape_xml(chart.categories[i])}</th>")
         if !s.facet.is_empty() { html.push("<td>${struktur.escape_xml(s.facet[i])}</td>") }
         if numeric { html.push("<td>${exact_number(chart.xs[i],da)}</td>") }
-        for line in chart.series {
-            if valid_at(line,i) && !uses_value_unit(s,line.name) { html.push("<td>${exact_number(line.values[i],da)}</td>") }
-            else if valid_at(line,i) { html.push("<td>$prefix${exact_number(line.values[i],da)}$suffix</td>") }
-            else if da { html.push("<td>Mangler</td>") }
-            else { html.push("<td>Missing</td>") }
-        }
+        for line in chart.series { table_cell(mut html,line,i,da,uses_value_unit(s,line.name),prefix,suffix,false) }
+        for line in derived { table_cell(mut html,line,i,da,true,prefix,suffix,true) }
         html.push("</tr>\n")
     }
     html.push("</tbody></table></section></details>")
@@ -65,7 +150,7 @@ pub fn render_page(chart: Chart) -> Page {
     let err = valid_chart(chart)
     if !err.is_empty() { return Page {error:err} }
     let s = chart.spec
-    let name = if s.title.is_empty() { struktur.escape_xml("${s.kind} · ${chart.series[0].name}") } else { struktur.escape_xml(s.title) }
+    let name = table_name(chart)
     let html = "<!doctype html><html lang=\"${s.locale}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$name</title>$PAGE_STYLE<body><figure>\n"
     let widths = [360u64,680,1080]
     let heights = [460u64,500,620]
@@ -88,7 +173,7 @@ pub fn render_page(chart: Chart) -> Page {
         html.push(result.svg)
         html.push("</div>\n")
     }
-    table(mut html,chart,name)
+    table(mut html,chart,name,[])
     html.push("</figure></body></html>\n")
     Page {html:move html}
 }

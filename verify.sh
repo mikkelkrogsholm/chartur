@@ -25,6 +25,8 @@ node tests/page.cjs
 node tests/studio.cjs --screenshots
 node tests/module.cjs
 node tests/element.cjs
+node tests/table.cjs
+node tests/table-sweep.cjs
 node tests/grammar-studio.cjs --screenshots
 node tests/calendar-studio.cjs
 node tests/embedded.cjs

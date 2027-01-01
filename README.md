@@ -1,14 +1,20 @@
-# Chartur 0.5.0
+# Chartur 0.6.0
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.5.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.6.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
 [Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [0.4 engine verification](docs/verification-04.md)
 
 [**Try the label demo**](https://mikkelkrogsholm.github.io/chartur/#fit) · Switch between narrow columns, horizontal bars and the size Chartur recommends. In the 500-chart test, full label coverage rose from 447 to 491 charts.
+
+## Read the values behind a trend
+
+[Open the two examples](https://mikkelkrogsholm.github.io/chartur/quickstart.html) and choose **View data**. The second table pairs each observation with its fitted value. Press Enter to open the table and Tab to reach its scrollable region.
+
+Use the `table` attribute in HTML or `mount(host, spec, { table: true })` in JavaScript. The same Blood code that plots each panel supplies its calculated values. [Table behaviour](docs/element.md#read-the-values) · [Verification](docs/verification-06.md)
 
 ## Show the gap between readings
 
@@ -23,7 +29,7 @@ Save `chartur.js` beside your HTML and paste this snippet. The script includes t
 ```html
 <script defer src="./chartur.js"></script>
 
-<chartur-chart type="line" x="month" y="orders"
+<chartur-chart table type="line" x="month" y="orders"
                title="Monthly orders" theme="auto">
   <script type="text/csv">
 month,orders
@@ -172,7 +178,7 @@ See the [0.2 measurements](docs/verification-02.md), [classic test design](docs/
 Input limits are 4 MiB, 10,000 rows, eight series, up to eight layers or eight classic notes, and absolute values up to 10¹². Canvas dimensions range from 320 × 320 to 2400 × 1600. The browser host caps encoded output at 32 MiB. All gallery datasets are illustrative.
 
 
-## Scope of 0.3
+## Scope of 0.6
 
 Coordinates are Cartesian. Within a panel, lines follow input order and categorical axes use local row positions. Use numeric x values or `dateX: true` to compare irregular sampling or different row sets. Shared values and scales do not reorder the data. A band requires a lower and upper series in the correct order. Log scales require positive values and do not support zero-based bars or areas. A horizontal recipe accepts point and rule overlays. The layer limit includes the base series of a recipe.
 

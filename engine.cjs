@@ -27,8 +27,9 @@ function createEngine(wasm) {
     const a = input(request), b = input(rows)
     let capacity = Math.min(16777216, 49152 + 6*(request.length + rows.length))
     let out = allocate(capacity)
-    if (format !== 'svg' && format !== 'html' && format !== 'fit') throw Error('Expected svg, html or fit')
-    const render = format === 'fit' ? e.chartur_fit : format === 'html' ? e.chartur_html : e.chartur_render
+    if (!['svg','html','fit','table'].includes(format)) throw Error('Expected svg, html, fit or table')
+    const render = format === 'fit' ? e.chartur_fit : format === 'html' ? e.chartur_html :
+      format === 'table' ? e.chartur_render_table : e.chartur_render
     let size = render(...a, ...b, out, capacity)
     if (size < 0 && size >= -33554432) {
       capacity = -size
@@ -42,6 +43,10 @@ function createEngine(wasm) {
     if (report.error) throw Error(report.error)
     if (format === 'fit') return report
     if (format === 'html') return {html: decoder.decode(result.subarray(split+1))}
+    if (format === 'table') {
+      const end = split + 1 + report.bytes
+      return {svg: decoder.decode(result.subarray(split+1,end)), table: decoder.decode(result.subarray(end)), report}
+    }
     return {svg: decoder.decode(result.subarray(split+1)), report}
   }
 }

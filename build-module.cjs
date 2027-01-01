@@ -7,7 +7,7 @@ const wasm = read('build/chartur.wasm');
 const engine = new WebAssembly.Module(wasm);
 if (WebAssembly.Module.imports(engine).length) throw Error('Expected a standalone Blood module.');
 const names = new Set(WebAssembly.Module.exports(engine).map(e => e.name));
-for (const name of ['memory','blood_alloc','chartur_render','chartur_html','chartur_fit']) {
+for (const name of ['memory','blood_alloc','chartur_render','chartur_render_table','chartur_html','chartur_fit']) {
   if (!names.has(name)) throw Error('Missing WebAssembly export '+name);
 }
 const source = read('engine.cjs').toString('utf8');

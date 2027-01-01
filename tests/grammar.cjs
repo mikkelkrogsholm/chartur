@@ -409,4 +409,5 @@ async function main() {
   console.log(summary);
   assert.equal(summary.failed,0,'See build/'+name+'.json');
 }
-main().catch(e=>{console.error(e);process.exitCode=1;});
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={fixture,derive};
