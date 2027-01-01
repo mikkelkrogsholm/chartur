@@ -1,0 +1,29 @@
+namespace chartur
+
+// One entry per source row, in panel order. Use the same coordinates as the
+// marks, even when a compact line omits a vertex or a row has no valid values.
+// Bars use the category guide, since a grouped or stacked bar has no single tip.
+fn inspect_panel(mut extra: EmbeddedTable, chart: Chart, source: Chart, name: str, l: Layout, other: Vec<Series>) {
+    let base = recipe_geometry(chart.spec.kind)
+    let rows = "["
+    let local = 0u64
+    for i in 0..source.categories.len() {
+        if !source.spec.facet.is_empty() && source.spec.facet[i] != name { continue }
+        if local > 0 { rows.push(",") }
+        rows.push("[$i,${px(category_position(chart,l,local))}")
+        for j in 0..chart.series.len() {
+            let line = chart.series[j]
+            if !valid_at(line,local) { continue }
+            let mark: view str = if chart.spec.layers.is_empty() { base } else { chart.spec.layers[j].mark }
+            if mark == "bar" || mark == "rule" { continue }
+            rows.push(",${px(map_value(l,line.values[local]))}")
+            if mark == "band" { rows.push(",${px(map_value(l,other[j].values[local]))}") }
+        }
+        rows.push("]")
+        local += 1
+    }
+    rows.push("]")
+    extra.sideways = l.sideways
+    if !extra.positions.is_empty() { extra.positions.push(",") }
+    extra.positions.push(rows)
+}

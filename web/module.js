@@ -16,25 +16,27 @@ const mounts = new WeakMap();
 
 // Store the validated input, independent of subsequent edits by the caller.
 // Validate strings as supplied so Blood can detect duplicate keys and bad numbers.
-function snapshot(spec, csv, table) {
+function snapshot(spec, csv, table, inspect) {
   const source = typeof spec === 'string' ? spec : JSON.stringify(spec, (_, value) => {
     if (typeof value === 'number' && !Number.isFinite(value)) throw Error('Non-finite number');
     return value;
   });
-  const result = engine(source, csv, table ? 'table' : 'svg');
+  const result = engine(source, csv, inspect ? 'inspect' : table ? 'table' : 'svg');
   return {spec:JSON.parse(source.trimStart()), csv, result};
 }
 
 // The fragment comes exclusively from the escaped Blood table writer.
 // Parse as XML in an inert document. All user-supplied values are text.
-function disclosure(doc, fragment, svg) {
+function disclosure(doc, fragment, svg, visible) {
   const parser = new doc.defaultView.DOMParser();
   const tree = parser.parseFromString('<div xmlns="http://www.w3.org/1999/xhtml">'+fragment+'</div>', 'application/xhtml+xml');
   const root = tree.documentElement.firstElementChild;
   if (root?.localName !== 'details' || !root.querySelector('section > table > caption'))
     throw Error('Invalid Chartur table');
-  const details = doc.importNode(root,true);
+  // Inspect-only mounts read cells directly from the detached document.
+  const details = visible ? doc.importNode(root,true) : root;
   details.lang = svg.getAttribute('lang');
+  if (!visible) return details;
   details.setAttribute('data-chartur-table','');
   const summary = details.querySelector('summary');
   summary.setAttribute('part','summary');
@@ -62,12 +64,13 @@ export function mount(element, spec, options = {}) {
   const doc = element?.ownerDocument;
   const win = doc?.defaultView;
   if (!win || !(element instanceof win.HTMLElement)) throw TypeError('Expected an HTML container');
-  const {csv = '', responsive = true, table = false, onError} = options;
+  const {csv = '', responsive = true, table = false, inspect = false, onError} = options;
+  if (typeof inspect !== 'boolean') throw TypeError('Expected a boolean for inspect');
   if (typeof table !== 'boolean') throw TypeError('Expected a boolean for table');
   if (typeof responsive !== 'boolean') throw TypeError('Expected a boolean for responsive');
   if (onError !== undefined && typeof onError !== 'function') throw TypeError('Expected a function for onError');
 
-  let current, svg, details, report, error = null;
+  let current, svg, plot, view, details, report, error = null;
   let observer, removal, frame, destroyed = false;
   function active() {
     if (destroyed) throw Error('This chart has been destroyed');
@@ -80,7 +83,7 @@ export function mount(element, spec, options = {}) {
   }
   function draw(input, width) {
     const result = width === input.result.report.width
-      ? input.result : render({...input.spec, width}, input.csv);
+      ? input.result : engine({...input.spec, width}, input.csv, inspect ? 'positions' : 'svg');
     const root = new win.DOMParser().parseFromString(result.svg, 'image/svg+xml').documentElement;
     if (root.localName !== 'svg' || root.namespaceURI !== 'http://www.w3.org/2000/svg')
       throw Error('Invalid Chartur SVG');
@@ -91,33 +94,47 @@ export function mount(element, spec, options = {}) {
       next.style.height = 'auto';
     }
     // Commit only after the new input and layout have succeeded.
-    if (table && input === current) {
-      // Only the SVG depends on the available width. Leave keyboard focus,
-      // scroll position and the open state of the disclosure untouched.
+    if ((table || inspect) && input === current) {
+      // Only the geometry changes on resize. Keep table and keyboard focus.
       svg.replaceWith(next);
-    } else if (table) {
-      const data = disclosure(doc,input.result.table,next);
-      delete input.result.table;
+      if (plot===svg) plot = next;
+      view?.layout(result);
+    } else {
+      const data = table || inspect ? disclosure(doc,input.result.table,next,table) : null;
+      const upcoming = inspect ? inspector(doc,next,data,result) : null;
       const focus = details?.querySelector('summary:focus,section:focus')?.localName;
-      data.open = details?.open ?? false;
-      element.replaceChildren(next,data);
-      details = data;
-      if (focus) data.querySelector(focus)?.focus({preventScroll:true});
-    } else element.replaceChildren(next);
+      const exploring = view?.slider.matches(':focus');
+      if (table) data.open = details?.open ?? false;
+      delete input.result.table;
+      view?.stop();
+      view = upcoming;
+      plot = view?.stage ?? next;
+      if (view && !responsive) plot.style.width = result.report.width+'px';
+      details = table ? data : null;
+      if (details) element.replaceChildren(plot,details);
+      else element.replaceChildren(plot);
+      if (focus) details?.querySelector(focus)?.focus({preventScroll:true});
+      if (exploring) view?.slider.focus({preventScroll:true});
+    }
     current = input;
     svg = next;
     report = result.report;
     error = null;
     return report;
   }
+  function clearData() {
+    view?.stop();
+    view = null;
+    if (details?.parentNode === element) details.remove();
+    details = null;
+  }
   function update(nextSpec, nextCsv = '') {
     active();
     try {
-      const next = snapshot(nextSpec,nextCsv,table);
+      const next = snapshot(nextSpec,nextCsv,table,inspect);
       return draw(next,widthFor(next));
     } catch (cause) {
-      details?.remove();
-      details = null;
+      clearData();
       throw cause;
     }
   }
@@ -125,6 +142,7 @@ export function mount(element, spec, options = {}) {
     active();
     const width = widthFor(current);
     if (width !== report.width) return draw(current,width);
+    view?.reflow();
     error = null;
     return report;
   }
@@ -134,10 +152,10 @@ export function mount(element, spec, options = {}) {
     observer?.disconnect();
     removal?.disconnect();
     if (frame !== undefined) win.cancelAnimationFrame(frame);
-    if (mounts.get(element) === handle) mounts.delete(element);
-    if (svg?.parentNode === element) svg.remove();
-    if (details?.parentNode === element) details.remove();
-    current = svg = details = null;
+    if (mounts.get(element)?.handle === handle) mounts.delete(element);
+    clearData();
+    if (plot?.parentNode === element) plot.remove();
+    current = svg = plot = null;
   }
   const handle = {
     get report() { return report },
@@ -146,8 +164,8 @@ export function mount(element, spec, options = {}) {
   };
 
   update(spec,csv);
-  mounts.get(element)?.destroy();
-  mounts.set(element,handle);
+  mounts.get(element)?.handle.destroy();
+  mounts.set(element,{handle,clearData});
   if (responsive && win.ResizeObserver) {
     observer = new win.ResizeObserver(() => {
       if (destroyed || frame !== undefined) return;
@@ -163,9 +181,11 @@ export function mount(element, spec, options = {}) {
       });
     });
     observer.observe(element);
+  }
+  if (observer || inspect) {
     let attached = element.isConnected;
     removal = new win.MutationObserver(() => {
-      if (svg.parentNode !== element || (attached && !element.isConnected)) destroy();
+      if (plot.parentNode !== element || !plot.contains(svg) || (attached && !element.isConnected)) destroy();
       else if (element.isConnected) attached = true;
     });
     removal.observe(doc,{childList:true,subtree:true});

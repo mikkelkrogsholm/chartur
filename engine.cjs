@@ -27,14 +27,16 @@ function createEngine(wasm) {
     const a = input(request), b = input(rows)
     let capacity = Math.min(16777216, 49152 + 6*(request.length + rows.length))
     let out = allocate(capacity)
-    if (!['svg','html','fit','table'].includes(format)) throw Error('Expected svg, html, fit or table')
+    const inspect = format === 'inspect' || format === 'positions'
+    if (!inspect && !['svg','html','fit','table'].includes(format)) throw Error('Unknown Chartur output format')
     const render = format === 'fit' ? e.chartur_fit : format === 'html' ? e.chartur_html :
-      format === 'table' ? e.chartur_render_table : e.chartur_render
-    let size = render(...a, ...b, out, capacity)
+      inspect ? e.chartur_render_inspect : format === 'table' ? e.chartur_render_table : e.chartur_render
+    const args = inspect ? [Number(format === 'inspect')] : []
+    let size = render(...a, ...b, out, capacity, ...args)
     if (size < 0 && size >= -33554432) {
       capacity = -size
       out = allocate(capacity)
-      size = render(...a, ...b, out, capacity)
+      size = render(...a, ...b, out, capacity, ...args)
     }
     if (size <= 0) throw Error('Invalid input or chart exceeds the 32 MiB output limit')
     const result = new Uint8Array(e.memory.buffer, out, size)
@@ -43,9 +45,15 @@ function createEngine(wasm) {
     if (report.error) throw Error(report.error)
     if (format === 'fit') return report
     if (format === 'html') return {html: decoder.decode(result.subarray(split+1))}
-    if (format === 'table') {
+    if (format === 'table' || inspect) {
       const end = split + 1 + report.bytes
-      return {svg: decoder.decode(result.subarray(split+1,end)), table: decoder.decode(result.subarray(end)), report}
+      const output = {svg: decoder.decode(result.subarray(split+1,end)), report}
+      if (format !== 'positions') output.table = decoder.decode(result.subarray(end))
+      if (inspect) {
+        output.inspection = report.inspection
+        delete report.inspection
+      }
+      return output
     }
     return {svg: decoder.decode(result.subarray(split+1)), report}
   }

@@ -1,0 +1,22 @@
+namespace chartur
+
+test "inspection transports positions without changing the SVG or partial writes" {
+    let source = r#"{"type":"horizontal","categories":["Å","B"],"series":[{"name":"Sales","values":[7,null]}]}"#
+    let data = std.bytes.of_str(source)
+    let tiny = Vec.filled<u8>(8,42)
+    assert inspect_bytes([255],[],mut tiny,1) == 0
+    let need = inspect_bytes(data,[],mut tiny,1)
+    assert need < -8
+    for v in tiny { assert v == 42 }
+    let out = Vec.filled<u8>((-need).to_u64(),0)
+    assert inspect_bytes(data,[],mut out,1) == -need
+    let text = std.text.from_utf8_slice(out)?
+    let chart = render(parse_request(source,""))
+    assert text.contains("\"inspection\":{\"sideways\":true,\"panels\":[[[0,")
+    assert text.contains("${chart.svg}<details>")
+    assert text.contains("<td>Missing</td>")
+    let n = inspect_bytes(data,[],mut out,0)
+    assert n > 0 && n < -need
+    let redraw = std.text.from_utf8_slice(out[0..n.to_u64()])?
+    assert redraw.ends_with(chart.svg) && !redraw.contains("<details>")
+}

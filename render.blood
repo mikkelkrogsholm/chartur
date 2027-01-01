@@ -156,6 +156,7 @@ priv fn draw_validated(chart: Chart, mut extra: EmbeddedTable) -> Output {
     for issue in issues {
         if issue.starts_with("Shortened") && !issue.contains("category names") { coverage.shortened += 1 }
     }
+    if extra.inspect { inspect_panel(mut extra,chart,chart,"",l,[]) }
     let report = result_report(chart,l,svg.len(),placed,issues,count,dense.omitted,coverage)
     Output {svg:move svg,report:move report,coverage:coverage}
 }

@@ -1,14 +1,20 @@
-# Chartur 0.6.0
+# Chartur 0.7.0
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.6.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.7.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
 [Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [0.4 engine verification](docs/verification-04.md)
 
 [**Try the label demo**](https://mikkelkrogsholm.github.io/chartur/#fit) · Switch between narrow columns, horizontal bars and the size Chartur recommends. In the 500-chart test, full label coverage rose from 447 to 491 charts.
+
+## Where does Wednesday sit on the trend?
+
+[Point at Wednesday in the second chart](https://mikkelkrogsholm.github.io/chartur/quickstart.html) or focus the chart and use the arrow keys. You will see 60 visits alongside the fitted estimate of about 85. Press Escape to dismiss the reading.
+
+Add `inspect` to a chart element or pass `{ inspect: true }` to `mount`. The guide follows the plotted coordinates. Keyboard navigation includes repeated positions and gaps. [How we checked the alignment](docs/verification-07.md).
 
 ## Read the values behind a trend
 
@@ -29,7 +35,7 @@ Save `chartur.js` beside your HTML and paste this snippet. The script includes t
 ```html
 <script defer src="./chartur.js"></script>
 
-<chartur-chart table type="line" x="month" y="orders"
+<chartur-chart inspect table type="line" x="month" y="orders"
                title="Monthly orders" theme="auto">
   <script type="text/csv">
 month,orders
@@ -178,7 +184,7 @@ See the [0.2 measurements](docs/verification-02.md), [classic test design](docs/
 Input limits are 4 MiB, 10,000 rows, eight series, up to eight layers or eight classic notes, and absolute values up to 10¹². Canvas dimensions range from 320 × 320 to 2400 × 1600. The browser host caps encoded output at 32 MiB. All gallery datasets are illustrative.
 
 
-## Scope of 0.6
+## Scope of 0.7
 
 Coordinates are Cartesian. Within a panel, lines follow input order and categorical axes use local row positions. Use numeric x values or `dateX: true` to compare irregular sampling or different row sets. Shared values and scales do not reorder the data. A band requires a lower and upper series in the correct order. Log scales require positive values and do not support zero-based bars or areas. A horizontal recipe accepts point and rule overlays. The layer limit includes the base series of a recipe.
 

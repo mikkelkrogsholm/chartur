@@ -152,6 +152,7 @@ fn render_layers(c: Chart, mut svg: str, observations: u64, mut extra: EmbeddedT
         svg.push("</g>\n")
         if i > 0 { reports.push(",") }
         reports.push(panel_report(panel,l,x,y))
+        if extra.inspect { inspect_panel(mut extra,panel.data,c,panel.name,l,panel.other) }
     }
     reports.push("]")
     svg.push("</svg>\n")

@@ -21,7 +21,7 @@ async function loadText(url,signal) {
 }
 
 class CharturChart extends HTMLElement {
-  static get observedAttributes() { return [...inputs,...fields,'table'] }
+  static get observedAttributes() { return [...inputs,...fields,'table','inspect'] }
   constructor() {
     super()
     const root = this.attachShadow({mode:'open'})
@@ -62,7 +62,7 @@ class CharturChart extends HTMLElement {
     if (this.isConnected) this._queue()
   }
   toSVG() {
-    const svg = this._host.firstElementChild
+    const svg = this._host.querySelector('svg')
     if (!svg) throw Error('No chart available')
     const copy = svg.cloneNode(true)
     copy.removeAttribute('style')
@@ -70,7 +70,7 @@ class CharturChart extends HTMLElement {
   }
   _fail(error,resize=false) {
     // A resize failure leaves the matching drawing and data intact.
-    if (!resize) this._host.querySelector('details[data-chartur-table]')?.remove()
+    if (!resize) mounts.get(this._host)?.clearData()
     this._error = error
     this._status.textContent = (this.report ? 'Showing previous chart. ' : '') + error.message
     this.dispatchEvent(new CustomEvent('chartur-error',{detail:error,bubbles:true}))
@@ -94,6 +94,7 @@ class CharturChart extends HTMLElement {
         const src = new URL(url,this.baseURI)
         if (!['http:','https:'].includes(src.protocol)) throw Error('Use HTTP(S) for data URLs or inline the data for offline use.')
         format = this.getAttribute('format') || (/\.json$/i.test(src.pathname) ? 'json':'csv')
+        if (this._inspect && this._cache?.src !== src.href) mounts.get(this._host)?.clearData()
         text = this._cache?.src === src.href ? this._cache.text : await loadText(src,signal)
         if (signal.aborted) return
         this._cache = {src:src.href,text}
@@ -118,9 +119,11 @@ class CharturChart extends HTMLElement {
         spec = {...parsed,...overrides}
       }
       const table = this.hasAttribute('table')
-      if (this._chart && this._table === table) this._chart.update(spec,csv)
-      else this._chart = mount(this._host,spec,{csv,table,onError:e=>this._fail(e,true)})
+      const inspect = this.hasAttribute('inspect')
+      if (this._chart && this._table === table && this._inspect === inspect) this._chart.update(spec,csv)
+      else this._chart = mount(this._host,spec,{csv,table,inspect,onError:e=>this._fail(e,true)})
       this._table = table
+      this._inspect = inspect
       this._error = null
       this._status.textContent = ''
       this.dispatchEvent(new CustomEvent('chartur-ready',{detail:this.report,bubbles:true}))

@@ -31,6 +31,9 @@ priv fn table_name(chart: Chart) -> str {
 // In an embedded chart keep the source columns and append each statistical
 // layer's plotted values. Map panel-local rows back to their input positions.
 struct EmbeddedTable {
+    inspect: bool = false
+    sideways: bool = false
+    positions: str = ""
     enabled: bool = false
     columns: Vec<Series> = []
 }
