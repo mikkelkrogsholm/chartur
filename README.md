@@ -1,12 +1,34 @@
-# Chartur 0.2.0
+# Chartur 0.3.0
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.2.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.3.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
-[Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [Verification](docs/verification-02.md)
+[Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [0.2 engine verification](docs/verification-02.md)
+
+## Embed a chart with one file
+
+[**Download chartur.js**](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Live examples](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Component guide](docs/element.md)
+
+Save `chartur.js` beside your HTML and paste this snippet. The script includes the Blood WebAssembly renderer. Inline data works directly from disk, with no npm packages, separate Wasm file or network requests.
+
+```html
+<script defer src="./chartur.js"></script>
+
+<chartur-chart type="line" x="month" y="orders"
+               title="Monthly orders" theme="auto">
+  <script type="text/csv">
+month,orders
+Jan,120
+Feb,180
+Mar,155
+  </script>
+</chartur-chart>
+```
+
+For a hosted CSV, replace the chart element with `<chartur-chart data="/sales.csv" type="line" x="month" y="orders"></chartur-chart>`. Load the script only once per page.
 
 ## One table, two trends
 
@@ -141,7 +163,7 @@ See the [0.2 measurements](docs/verification-02.md), [classic test design](docs/
 Input limits are 4 MiB, 10,000 rows, eight series, up to eight layers or eight classic notes, and absolute values up to 10¹². Canvas dimensions range from 320 × 320 to 2400 × 1600. The browser host caps encoded output at 32 MiB. All gallery datasets are illustrative.
 
 
-## Scope of 0.2
+## Scope of 0.3
 
 Coordinates are Cartesian. Within a panel, lines follow input order and categorical axes use local row positions. Use numeric x values to compare irregular sampling or different row sets. Shared values and scales do not reorder the data. A band requires a lower and upper series in the correct order. Log scales require positive values and do not support zero-based bars or areas. A horizontal recipe accepts point and rule overlays. The layer limit includes the base series of a recipe.
 

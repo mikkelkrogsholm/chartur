@@ -21,6 +21,7 @@ node tests/bench-text.cjs
 node tests/page.cjs
 node tests/studio.cjs --screenshots
 node tests/module.cjs
+node tests/element.cjs
 node tests/grammar-studio.cjs --screenshots
 node tests/embedded.cjs
 node tests/reversal.cjs

@@ -1,0 +1,71 @@
+'use strict'
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {pathToFileURL} = require('node:url')
+const pw = require('playwright-core')
+const dir = fs.mkdtempSync(path.resolve('build/element-'))
+for (const file of ['build/chartur.js','site/quickstart.html']) fs.copyFileSync(file,path.join(dir,path.basename(file)))
+
+async function run(name) {
+  const b = await pw[name].launch()
+  try {
+    const p = await b.newPage({viewport:{width:980,height:740},colorScheme:'light'})
+    p.setDefaultTimeout(6000)
+    const errors = [], requests = []
+    p.on('pageerror', e=>errors.push(e.message))
+    p.on('request', r=>requests.push(r.url()))
+    await p.goto(pathToFileURL(path.join(dir,'quickstart.html')).href)
+    const first = p.locator('chartur-chart').first()
+    await p.waitForFunction(()=>[...document.querySelectorAll('chartur-chart')].every(e=>e.report || e.error))
+    assert.deepEqual(await p.locator('chartur-chart').evaluateAll(nodes=>nodes.map(e=>e.error?.message||e.report.rows)),[5,7])
+    assert.deepEqual(requests.filter(url=>!url.startsWith('file:')),[])
+    const light = await first.evaluate(e=>e.toSVG())
+    await p.emulateMedia({colorScheme:'dark'})
+    await p.waitForFunction(old=>document.querySelector('chartur-chart').toSVG()!==old,light)
+    await p.setViewportSize({width:360,height:720})
+    await p.waitForFunction(()=>document.querySelector('chartur-chart').report.width<=360)
+    await first.evaluate(e=>e.querySelector('script').textContent='month,orders\nJan,45\nFeb,80')
+    await p.waitForFunction(()=>document.querySelector('chartur-chart').report.rows===2)
+    await first.evaluate(e=>{e.remove();document.body.prepend(e)})
+    await first.locator('svg').waitFor()
+    let count=0
+    await p.route('https://chart.test/**',async r=>{
+      const url = new URL(r.request().url()).pathname
+      if(url==='/') return r.fulfill({contentType:'text/html',body:'<script type="module" src="/chartur.js"></script><chartur-chart data="/sales.csv" x="month" y="orders" type="line" theme="editorial"></chartur-chart>'})
+      if(url==='/chartur.js') return r.fulfill({path:path.join(dir,'chartur.js'),contentType:'text/javascript'})
+      if(url==='/missing') return r.fulfill({status:404,body:'Missing'})
+      if(url==='/chart.json') return r.fulfill({path:path.resolve('examples/grammar/venues.json'),contentType:'application/json'})
+      if(url==='/slow') await new Promise(resolve=>setTimeout(resolve,300))
+      if(url==='/sales.csv') count++
+      await r.fulfill({contentType:'text/csv',body:'month,orders,other\nJan,50,abc\nFeb,40,def'}).catch(()=>{})
+    })
+    await p.goto('https://chart.test/')
+    await first.locator('svg').waitFor()
+    assert.equal(await first.evaluate(e=>e.report.rows),2)
+    await first.evaluate(e=>e.setAttribute('title','A new title'))
+    await p.waitForFunction(()=>document.querySelector('chartur-chart').toSVG().includes('A new title'))
+    assert.equal(count,1)
+    await first.evaluate(e=>new Promise(resolve=>{
+      e.addEventListener('chartur-ready',()=>resolve(),{once:true})
+      e.refresh()
+    }))
+    await first.evaluate(e=>new Promise(resolve=>{
+      e.addEventListener('chartur-error',()=>resolve(),{once:true})
+      e.setAttribute('data','/missing')
+    }))
+    assert.equal(count,2)
+    assert.match(await first.evaluate(e=>e.error.message),/404/)
+    assert.equal(await first.locator('svg').count(),1)
+    await first.evaluate(e=>e.setAttribute('data','/slow'))
+    await p.waitForTimeout(70)
+    await first.evaluate(e=>{for(const key of ['x','y','type','theme'])e.removeAttribute(key);e.setAttribute('data','/chart.json')})
+    await p.waitForFunction(()=>document.querySelector('chartur-chart').report?.rows===24)
+    await p.waitForTimeout(350)
+    assert.equal(await first.evaluate(e=>e.report.rows),24)
+    assert.equal(await first.evaluate(e=>e.error),null)
+    assert.deepEqual(errors,[])
+    console.log(name,'passed offline CSV/JSON, themes, resize, reconnect, remote data, refresh, recovery and stale requests')
+  } finally {await b.close()}
+}
+;(async()=>{try{for(const n of ['chromium','firefox','webkit'])await run(n)}finally{fs.rmSync(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1})

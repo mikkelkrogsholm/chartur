@@ -20,3 +20,14 @@ const bundle = [
   read('web/module.js').toString('utf8')
 ].join('\n');
 fs.writeFileSync(path.join(__dirname,'build/chartur.mjs'),bundle);
+
+// A classic script works from disk as well as over HTTP. Keep the module API
+// unchanged and isolate the component's bindings from the surrounding page.
+const script = [
+  "(() => { 'use strict';",
+  "if (customElements.get('chartur-chart')) return;",
+  bundle.replace(/^export function /gm,'function '),
+  read('web/element.js').toString('utf8'),
+  '})();'
+].join('\n');
+fs.writeFileSync(path.join(__dirname,'build/chartur.js'),script);

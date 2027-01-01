@@ -15,4 +15,4 @@ fs.writeFileSync(path,wasm);
 JS
 node build-module.cjs
 node tests/module.cjs --node
-cp site/* Chartur.html Grammar.html Reversal.html build/chartur.mjs web/grammar-examples.json "$out/"
+cp site/* Chartur.html Grammar.html Reversal.html build/chartur.mjs build/chartur.js web/grammar-examples.json "$out/"
