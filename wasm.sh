@@ -6,4 +6,4 @@ if [ -z "${BLOOD_WASM_LD:-}" ] && ! command -v wasm-ld >/dev/null && command -v 
     if [ -x "$linker" ]; then export BLOOD_WASM_LD="$linker"; fi
 fi
 mkdir -p build
-blood build chartur --target wasm32-unknown-unknown --emit cdylib -o build/chartur.wasm
+blood build --frozen chartur --target wasm32-unknown-unknown --emit cdylib -o build/chartur.wasm

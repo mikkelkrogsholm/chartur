@@ -37,7 +37,7 @@ fn layer_marks(mut svg: str, panel: Panel, l: Layout, p: Palette, bars: u64, bas
         let mark = layer.mark
         let color = p.colors[j]
         let a = c.series[j]
-        svg.push("<g data-layer=\"$j\" data-mark=\"$mark\"><title>${escape_xml(a.name)}</title>\n")
+        svg.push("<g data-layer=\"$j\" data-mark=\"$mark\"><title>${struktur.escape_xml(a.name)}</title>\n")
         if mark == "line" || mark == "area" {
             path_marks(mut svg,c,l,p,j,mark == "area",Dense {})
         } else if mark == "band" {

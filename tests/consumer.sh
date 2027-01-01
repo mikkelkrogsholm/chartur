@@ -11,6 +11,7 @@ if "$root/examples/blood/create.sh" "$demo" 2>/dev/null; then
     exit 1
 fi
 test -z "$(find "$demo" -type l -print)"
+cmp "$root/package.lock" "$demo/package.lock"
 # Compile the quick start in a separate workspace.
 cd "$root"
 node - "$demo/consumer_tests.blood" <<'JS'
@@ -30,10 +31,11 @@ ${blood}
 JS
 (
     cd -- "$demo"
-    blood check
-    blood lint
-    blood test
-    blood build chartdemo.main -o chartdemo
+    blood pkg fetch --offline
+    blood check --frozen
+    blood lint --frozen
+    blood test --frozen
+    blood build --frozen chartdemo.main -o chartdemo
     ./chartdemo > bikes.svg
     ./chartdemo inspect > bikes.json
     ./chartdemo > again.svg

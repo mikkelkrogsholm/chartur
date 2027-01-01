@@ -21,7 +21,7 @@ fn render_layers(c: Chart, mut svg: str, observations: u64) -> Output {
     let high = -1e300f64
     for k in 0..s.layers.len() {
         let layer = s.layers[k]
-        if color_contrast(p.colors[k],p.bg) < 3.0 { issues.push("Layer $k color has less than 3:1 contrast against the background.") }
+        if struktur.color_contrast(p.colors[k],p.bg) < 3.0 { issues.push("Layer $k color has less than 3:1 contrast against the background.") }
         if !layer.size.is_empty() && channel.is_empty() {
             channel = layer.size.clone()
             let sizes = c.series[column_id(c,channel)]

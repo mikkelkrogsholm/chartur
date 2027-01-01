@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copy this example and the standalone library into a new Blood workspace.
+# Create a Blood workspace with the example, library sources and lockfile.
 set -eu
 if [ "$#" -ne 1 ] || [ -z "$1" ]; then
     echo "Usage: $0 NEW_DIRECTORY" >&2
@@ -12,6 +12,7 @@ dest=$1
 mkdir -- "$dest"
 mkdir -- "$dest/chartur"
 cp -- "$example/"*.blood "$dest/"
+cp -- "$root/package.lock" "$dest/"
 for file in "$root/"*.blood; do
     case "${file##*/}" in
         workspace.blood|*_tests.blood) continue ;;

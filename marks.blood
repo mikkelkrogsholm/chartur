@@ -106,7 +106,7 @@ fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, n: u64
     for j in 0..n {
         let series = chart.series[j]
         let color = p.colors[j]
-        svg.push("<g data-series=\"$j\"><title>${escape_xml(series.name)}</title>\n")
+        svg.push("<g data-series=\"$j\"><title>${struktur.escape_xml(series.name)}</title>\n")
         if recipe_geometry(k) == "line" || k == "area" {
             path_marks(mut svg,chart,l,p,j,false,dense)
         } else {

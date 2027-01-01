@@ -107,8 +107,8 @@ pub fn render(chart: Chart) -> Output {
         }
     }
     desc.push("${s.note} ${s.source}")
-    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${s.width}\" height=\"${s.height}\" viewBox=\"0 0 ${s.width} ${s.height}\" role=\"img\" aria-label=\"${escape_xml(name)}\" lang=\"${s.locale}\" font-family=\"Arial, Liberation Sans, sans-serif\">\n"
-    svg.push("<title>${escape_xml(name)}</title><desc>${escape_xml(desc)}</desc>\n")
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${s.width}\" height=\"${s.height}\" viewBox=\"0 0 ${s.width} ${s.height}\" role=\"img\" aria-label=\"${struktur.escape_xml(name)}\" lang=\"${s.locale}\" font-family=\"Arial, Liberation Sans, sans-serif\">\n"
+    svg.push("<title>${struktur.escape_xml(name)}</title><desc>${struktur.escape_xml(desc)}</desc>\n")
     svg.push("<rect width=\"${s.width}\" height=\"${s.height}\" fill=\"${p.bg}\"/>\n")
     if s.kind == "layers" {
         if s.recipe.is_empty() { return render_layers(chart,mut svg,count) }

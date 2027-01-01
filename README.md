@@ -151,7 +151,10 @@ For agents, validate the [input](docs/schema.md), run `inspect`, and consult `fi
 
 Use Blood 0.0.30 (blood-lang), Node.js 24 and `wasm-ld`. The build script can also find the linker in a Rust toolchain. The renderer and Studio have no npm runtime dependencies.
 
+Chartur uses [Struktur 0.9.0](https://github.com/mikkelkrogsholm/struktur/tree/v0.9.0) for XML validation and escaping, RGB validation and color contrast. Run `blood pkg fetch` once to cache the revisions of Struktur and its XML dependency pinned in [package.lock](package.lock). The native and Wasm builds then run offline with `--frozen`.
+
 ```sh
+blood pkg fetch
 ./build.sh
 npm install --no-save --package-lock=false playwright-core@1.62.0 ajv@8.17.1
 node node_modules/playwright-core/cli.js install chromium firefox webkit

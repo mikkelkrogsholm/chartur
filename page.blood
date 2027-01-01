@@ -28,23 +28,23 @@ priv fn table(mut html: str, chart: Chart, name: str) {
     let da = s.locale == "da"
     let numeric = s.kind == "scatter" || (s.kind == "layers" && !chart.xs.is_empty())
     let action = if da { "Vis data" } else { "View data" }
-    let row = if !s.x_label.is_empty() && !numeric { escape_xml(s.x_label) } else if da { "Kategori" } else { "Category" }
+    let row = if !s.x_label.is_empty() && !numeric { struktur.escape_xml(s.x_label) } else if da { "Kategori" } else { "Category" }
     html.push("<details><summary>$action</summary><section tabindex=\"0\" aria-label=\"$action\"><table><caption>$name</caption><thead><tr><th scope=\"col\">$row</th>")
     if !s.facet.is_empty() { html.push("<th scope=\"col\">Facet</th>") }
     if numeric {
-        let x = if s.x_label.is_empty() { "X" } else { escape_xml(s.x_label) }
+        let x = if s.x_label.is_empty() { "X" } else { struktur.escape_xml(s.x_label) }
         html.push("<th scope=\"col\">$x</th>")
     }
-    let suffix = escape_xml(s.unit)
-    let prefix = escape_xml(s.prefix)
+    let suffix = struktur.escape_xml(s.unit)
+    let prefix = struktur.escape_xml(s.prefix)
     for j in 0..chart.series.len() {
-        let label = if chart.series[j].name.is_empty() { "#${j+1}" } else { escape_xml(chart.series[j].name) }
+        let label = if chart.series[j].name.is_empty() { "#${j+1}" } else { struktur.escape_xml(chart.series[j].name) }
         html.push("<th scope=\"col\">$label</th>")
     }
     html.push("</tr></thead><tbody>\n")
     for i in 0..chart.categories.len() {
-        html.push("<tr><th scope=\"row\">${escape_xml(chart.categories[i])}</th>")
-        if !s.facet.is_empty() { html.push("<td>${escape_xml(s.facet[i])}</td>") }
+        html.push("<tr><th scope=\"row\">${struktur.escape_xml(chart.categories[i])}</th>")
+        if !s.facet.is_empty() { html.push("<td>${struktur.escape_xml(s.facet[i])}</td>") }
         if numeric { html.push("<td>${exact_number(chart.xs[i],da)}</td>") }
         for line in chart.series {
             if valid_at(line,i) && !uses_value_unit(s,line.name) { html.push("<td>${exact_number(line.values[i],da)}</td>") }
@@ -63,7 +63,7 @@ pub fn render_page(chart: Chart) -> Page {
     let err = valid_chart(chart)
     if !err.is_empty() { return Page {error:err} }
     let s = chart.spec
-    let name = if s.title.is_empty() { escape_xml("${s.kind} · ${chart.series[0].name}") } else { escape_xml(s.title) }
+    let name = if s.title.is_empty() { struktur.escape_xml("${s.kind} · ${chart.series[0].name}") } else { struktur.escape_xml(s.title) }
     let html = "<!doctype html><html lang=\"${s.locale}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$name</title>$PAGE_STYLE<body><figure>\n"
     let widths = [360u64,680,1080]
     let heights = [460u64,500,620]

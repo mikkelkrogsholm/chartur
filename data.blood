@@ -474,15 +474,6 @@ pub fn parse_json(input: str) -> Chart {
 
 // Validate identifiers and visual channels for both the JSON and typed APIs.
 // The scale domain is checked separately after the statistical transforms.
-priv fn layer_color(color: str) -> bool {
-    if color.len() != 7 || color.byte(0) != '#' { return false }
-    for i in 1..7 {
-        let c = color.byte(i)
-        if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'F' || c >= 'a' && c <= 'f') { return false }
-    }
-    true
-}
-
 fn grammar_input_error(chart: Chart) -> str {
     let spec = chart.spec
     if spec.kind != "layers" {
@@ -523,14 +514,14 @@ fn grammar_input_error(chart: Chart) -> str {
         let groups = Set.new<str>()
         let count = 0u64
         for name in spec.facet {
-            if name.trim().is_empty() || !safe_text(name) { return "Invalid facet name." }
+            if name.trim().is_empty() || !struktur.xml_text_valid(name) { return "Invalid facet name." }
             if groups.insert(name.clone()) { count += 1 }
             if count > 12 { return "Use up to 12 distinct facet names." }
         }
     }
     let names = Set.new<str>()
     for series in chart.series {
-        if series.name.trim().is_empty() || !safe_text(series.name) { return "Invalid series name." }
+        if series.name.trim().is_empty() || !struktur.xml_text_valid(series.name) { return "Invalid series name." }
         if !names.insert(series.name.clone()) { return "Duplicate series name '${series.name}'." }
     }
     let size_layer = spec.layers.len()
@@ -552,8 +543,8 @@ fn grammar_input_error(chart: Chart) -> str {
             }
             size_layer = i
         }
-        if !layer.color.is_empty() && !layer_color(layer.color) { return "Expected #RRGGBB at layers[$i].color." }
-        if !safe_text(layer.label) { return "Invalid label at layers[$i]." }
+        if !layer.color.is_empty() && !struktur.valid_rgb(layer.color) { return "Expected #RRGGBB at layers[$i].color." }
+        if !struktur.xml_text_valid(layer.label) { return "Invalid label at layers[$i]." }
         if layer.dashed && mark != "line" && mark != "rule" { return "Only line and rule layers can be dashed at layers[$i]." }
         if mark == "rule" {
             let .Some(value) = layer.value else { return "Missing value at layers[$i]." }

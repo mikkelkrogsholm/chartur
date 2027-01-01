@@ -2,10 +2,10 @@
 set -eu
 cd -- "$(dirname -- "$0")"
 mkdir -p build
-blood check
-blood test
-blood lint
-blood build chartur_cli.main -o build/chartur
+blood check --frozen
+blood test --frozen
+blood lint --frozen
+blood build --frozen chartur_cli.main -o build/chartur
 ./wasm.sh
 node bundle-grammar.cjs
 node bundle.cjs

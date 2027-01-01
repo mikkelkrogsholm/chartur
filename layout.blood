@@ -46,10 +46,10 @@ fn valid_chart(chart: Chart) -> str {
     if s.compact && s.kind != "line" && s.kind != "area" { return "Compact rendering requires line or area." }
     if s.highlight < -1 || s.highlight >= rows.to_i32() { return "The highlighted row is outside the dataset." }
     if s.kind == "scatter" && chart.xs.len() != rows { return "Scatter requires a numeric x value per row." }
-    if !safe_text(s.title) || !safe_text(s.subtitle) || !safe_text(s.source) || !safe_text(s.note) || !safe_text(s.prefix) || !safe_text(s.unit) {
+    if !struktur.xml_text_valid(s.title) || !struktur.xml_text_valid(s.subtitle) || !struktur.xml_text_valid(s.source) || !struktur.xml_text_valid(s.note) || !struktur.xml_text_valid(s.prefix) || !struktur.xml_text_valid(s.unit) {
         return "Text contains an invalid XML character."
     }
-    if !safe_text(s.x_label) || !safe_text(s.y_label) || !safe_text(s.reference_label) {
+    if !struktur.xml_text_valid(s.x_label) || !struktur.xml_text_valid(s.y_label) || !struktur.xml_text_valid(s.reference_label) {
         return "Invalid axis or reference text."
     }
     if s.reference is .Some(v) {
@@ -58,16 +58,16 @@ fn valid_chart(chart: Chart) -> str {
     if s.annotations.len() > 8 { return "Use at most eight annotations." }
     for a in s.annotations {
         if a.series >= chart.series.len() || a.row >= rows { return "Annotation outside the dataset." }
-        if !safe_text(a.text) || a.text.trim().is_empty() || a.text.len() > 180 { return "Invalid annotation text." }
+        if !struktur.xml_text_valid(a.text) || a.text.trim().is_empty() || a.text.len() > 180 { return "Invalid annotation text." }
     }
     if s.unit.len() > 64 || s.prefix.len() > 64 { return "Keep unit and prefix within 64 bytes each." }
-    for name in chart.categories { if !safe_text(name) { return "Invalid category text." } }
+    for name in chart.categories { if !struktur.xml_text_valid(name) { return "Invalid category text." } }
     for x in chart.xs {
         if !std.f64.is_finite(x) || std.f64.abs(x) > 1e12 { return "Invalid scatter x value." }
     }
     let count = 0u64
     for series in chart.series {
-        if !safe_text(series.name) { return "Invalid series name." }
+        if !struktur.xml_text_valid(series.name) { return "Invalid series name." }
         if series.values.len() != rows || (series.valid.len() != 0 && series.valid.len() != rows) { return "Every series must have the same number of rows." }
         for i in 0..rows {
             if valid_at(series,i) {

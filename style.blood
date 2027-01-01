@@ -30,21 +30,6 @@ fn palette(theme: str) -> Palette {
         colors:["#00796b","#c45224","#5264bb","#a43569","#86630e","#3978a0","#745395","#52712d"]}
 }
 
-fn escape_xml(s: str) -> str {
-    if !(s.contains("&") || s.contains("<") || s.contains(">") || s.contains("\"") || s.contains("'")) {
-        return s.clone()
-    }
-    s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&apos;")
-}
-
-fn safe_text(s: str) -> bool {
-    for ch in s.chars() {
-        let c: u32 = ch
-        if c < 32 && c != 9 && c != 10 && c != 13 || c == 65534 || c == 65535 { return false }
-    }
-    true
-}
-
 fn text_width(s: str, size: f64) -> f64 {
     let n = 0.0f64
     for ch in s.chars() {
@@ -104,7 +89,7 @@ fn shorten(s: str, size: f64, available: f64) -> str {
 
 fn write_text(mut svg: str, role: str, x: f64, y: f64, size: f64, color: str, anchor: str, weight: u64, content: str, attrs: str) {
     if content.is_empty() { return }
-    svg.push("<text data-role=\"${role}\" x=\"${px(x)}\" y=\"${px(y)}\" font-size=\"${px(size)}\" fill=\"${color}\" text-anchor=\"${anchor}\" font-weight=\"${weight}\"${attrs}>${escape_xml(content)}</text>\n")
+    svg.push("<text data-role=\"${role}\" x=\"${px(x)}\" y=\"${px(y)}\" font-size=\"${px(size)}\" fill=\"${color}\" text-anchor=\"${anchor}\" font-weight=\"${weight}\"${attrs}>${struktur.escape_xml(content)}</text>\n")
 }
 
 fn rule(mut svg: str, x: f64, y: f64, x2: f64, y2: f64, color: str, thickness: f64) {
@@ -121,24 +106,3 @@ const ASCII_WIDTH: [u16; 95] = [
     611,278,278,556,278,889,611,611,611,611,389,556,
     333,611,556,778,556,556,500,389,280,389,584
 ]
-
-// Grammar colors have already passed strict #RRGGBB validation.
-fn hex_value(c: u8) -> u64 {
-    if c <= '9' { return c.to_u64()-48 }
-    if c <= 'F' { c.to_u64()-55 } else { c.to_u64()-87 }
-}
-
-fn linear_channel(color: str, i: u64) -> f64 {
-    let v = (hex_value(color.byte(i))*16+hex_value(color.byte(i+1))).to_f64()/255.0
-    if v <= 0.04045 { v/12.92 } else { std.f64.pow((v+0.055)/1.055,2.4) }
-}
-
-fn luminance(color: str) -> f64 {
-    0.2126*linear_channel(color,1)+0.7152*linear_channel(color,3)+0.0722*linear_channel(color,5)
-}
-
-fn color_contrast(a: str, b: str) -> f64 {
-    let x = luminance(a)
-    let y = luminance(b)
-    (std.f64.max(x,y)+0.05)/(std.f64.min(x,y)+0.05)
-}

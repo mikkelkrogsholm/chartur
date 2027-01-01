@@ -9,16 +9,17 @@ From the Chartur checkout, with Blood 0.0.30 installed, create a new workspace n
 ```sh
 ./examples/blood/create.sh ../bike-demo
 cd ../bike-demo
-blood check
-blood test
-blood build chartdemo.main -o chartdemo
+blood pkg fetch
+blood check --frozen
+blood test --frozen
+blood build --frozen chartdemo.main -o chartdemo
 ./chartdemo > bikes.svg
 ./chartdemo inspect > bikes.json
 ```
 
 Open `bikes.svg` and check `bikes.json` for `"rows":5`, `"marks":4` and `"missing":1`. The two commands use the same call to `chartur.render`. The demo chooses which output field to print. The application needs Blood and its native linker to build. It runs without a browser, a JavaScript runtime or the Chartur CLI.
 
-The [helper](../examples/blood/create.sh) copies the example and Chartur’s root library sources into a fresh workspace. All files are local copies. Changes made to the original library after that point will leave this snapshot unchanged.
+The [helper](../examples/blood/create.sh) copies the example, Chartur’s library sources and the workspace lockfile. The first fetch caches [Struktur 0.9.0](https://github.com/mikkelkrogsholm/struktur/tree/v0.9.0) and its XML dependency. If you already ran `blood pkg fetch` in the Chartur checkout on this machine, use `blood pkg fetch --offline` in the demo to verify the cache. The frozen commands above work offline.
 
 ## Connect an existing workspace
 
@@ -28,6 +29,7 @@ Blood 0.0.30 requires a path dependency to be a real directory inside the same w
 bike-demo/
   workspace.blood
   package.blood
+  package.lock
   main.blood
   consumer_tests.blood
   chartur/
@@ -46,6 +48,8 @@ Add the dependency to the application's [package manifest](../examples/blood/pac
 ```blood
 deps: [Dep { name: "chartur", source: .Path { path: "chartur" } }]
 ```
+
+Run `blood pkg lock` in your existing workspace to resolve the new dependency alongside your current ones. Keep that workspace’s own lockfile.
 
 The example calls the public namespace directly. The renderer is pure. The demo requests `.Env` for command-line arguments and `.Stdio` for printing.
 
