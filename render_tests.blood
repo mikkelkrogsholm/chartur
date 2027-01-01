@@ -108,3 +108,23 @@ test "warn about low contrast without silently replacing a chosen color" {
     assert out.report.contains("3:1 contrast")
     assert out.svg.contains("#FFFFFe")
 }
+
+test "side labels expand for complete names while preserving numeric ticks" {
+    let c = Chart {
+        spec: Spec {kind:"dot",width:360,height:420,unit:" min"},
+        categories:["Greenwich town square","Central station east"],
+        series:[Series {name:"Travel",values:[8.0,22.0]}]
+    }
+    let out = render(c)
+    assert out.error.is_empty()
+    assert out.coverage.full == 2 && out.coverage.skipped_ticks == 0
+    assert out.svg.contains(">Greenwich town square</text>")
+    let svg = ""
+    let l = layout(c,palette(c.spec.theme),mut svg)
+    assert l.right-l.left >= (l.w-2.0*l.pad)*0.5
+    c.categories[0] = "A much longer description that cannot fit on a single line"
+    let partial = render(c)
+    assert partial.coverage.full == 1 && partial.coverage.shown == 2
+    assert partial.coverage.skipped_ticks == 0
+    assert partial.report.contains("Shortened long category names")
+}

@@ -300,11 +300,22 @@ fn layout(chart: Chart, p: Palette, mut svg: str) -> Layout {
     let left = pad+max_axis+13.0
     let right = w-pad
     if sideways {
-        let longest = 0.0f64
-        for name in chart.categories { longest = std.f64.max(longest,text_width(name,font)) }
-        left = pad+std.f64.max(std.f64.min(longest,w*0.27)+14.0,max_axis*0.5)
         right -= max_axis*0.5
         if n == 1 && s.labels && w > 470.0 { right -= font*1.7 }
+        // Expand the usual column only when a whole name can be recovered.
+        // Keep half the inner width for marks and enough room for every tick.
+        // The last tick can use up to half the right padding if needed.
+        let intervals = (std.num.max(1u64,axis.ticks.len())-1).to_f64()
+        let plot = std.f64.max((w-2.0*pad)*0.5,intervals*std.f64.ceil(max_axis+font*X_TICK_GAP_EM))
+        let available = right+pad*0.5-plot-pad-14.0
+        let column = 0.0f64
+        for name in chart.categories {
+            let span = text_width(name,font)
+            let width = if span <= available { span } else { std.f64.min(span,w*0.27) }
+            column = std.f64.max(column,width)
+        }
+        left = pad+std.f64.max(column+14.0,max_axis*0.5)
+        if column > w*0.27 { right = std.f64.max(right,left+plot) }
     } else if direct {
         let max_label = 0.0f64
         for line in chart.series {

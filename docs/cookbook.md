@@ -20,7 +20,7 @@ Expect seven rows, two series, 13 observations and one missing cell. Open the HT
 
 ## Find space for long labels
 
-[routes.json](../examples/routes.json) compares walking times with a dumbbell chart. At the requested 360 × 420 pixels only two of six location names fit in full. Ask `fit` to try larger sizes, then apply its recommendation to a copy of the input.
+[routes.json](../examples/routes.json) compares walking times with a dumbbell chart. The label column can widen to show more complete names while reserving space for the plot and numeric ticks. Use `fit` to check the requested size and try larger sizes if needed.
 
 ```sh
 build/chartur fit examples/routes.json -o build/routes-fit.json
@@ -30,7 +30,7 @@ node -e 'const chart = require("./examples/routes.json")
   build/chartur render - -o build/routes.svg
 ```
 
-The measured recommendation was 480 × 480 with all six names in full. The plan includes `recommended`, `fullCoverage` and the reports for every tested candidate. Passing `-` reads the updated chart from stdin and leaves the original file alone.
+At 360 × 420 pixels all six names and five numeric ticks fit, so the planner keeps the requested size. The plan includes `recommended`, `fullCoverage` and the reports for every tested candidate. Passing `-` reads the updated chart from stdin and leaves the original file alone.
 
 ## Compare two curves
 

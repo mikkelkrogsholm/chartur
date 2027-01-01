@@ -20,6 +20,8 @@ fn category_position(chart: Chart, l: Layout, row: u64) -> f64 {
     else { l.left+(l.right-l.left)*fraction }
 }
 
+const X_TICK_GAP_EM: f64 = 0.51
+
 // Bound a tick label without altering the data domain or the tick itself.
 // The first and last ticks get priority, then additional labels from left to right.
 fn x_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Coverage, mut issues: Vec<str>) {
@@ -53,7 +55,7 @@ fn x_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Cov
     let shown = 0u64
     let last = [0.0f64,0.0]
     let stop = position[n-1]-widths[n-1]*0.5
-    let gap = l.font*0.51
+    let gap = l.font*X_TICK_GAP_EM
     for i in 0..count {
         let lane = if l.stagger { i%2 } else { 0u64 }
         let x = position[i]
