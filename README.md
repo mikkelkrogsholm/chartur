@@ -149,7 +149,7 @@ For agents, validate the [input](docs/schema.md), run `inspect`, and consult `fi
 
 ## Build and verify
 
-Use Blood 0.0.28 (blood-lang), Node.js 24 and `wasm-ld`. The build script can also find the linker in a Rust toolchain. The renderer and Studio have no npm runtime dependencies.
+Use Blood 0.0.30 (blood-lang), Node.js 24 and `wasm-ld`. The build script can also find the linker in a Rust toolchain. The renderer and Studio have no npm runtime dependencies.
 
 ```sh
 ./build.sh

@@ -4,7 +4,7 @@ The [bike counter example](../examples/blood/main.blood) renders five days of il
 
 ## Run an independent consumer
 
-From the Chartur checkout, with Blood 0.0.28 installed, create a new workspace next to it. Pick an unused directory name. The helper refuses to overwrite an existing directory.
+From the Chartur checkout, with Blood 0.0.30 installed, create a new workspace next to it. Pick an unused directory name. The helper refuses to overwrite an existing directory.
 
 ```sh
 ./examples/blood/create.sh ../bike-demo
@@ -22,7 +22,7 @@ The [helper](../examples/blood/create.sh) copies the example and Chartur’s roo
 
 ## Connect an existing workspace
 
-Blood 0.0.28 requires a path dependency to be a real directory inside the same workspace. An absolute path to a separate checkout and a symbolic link both failed that check. The demo uses this layout.
+Blood 0.0.30 requires a path dependency to be a real directory inside the same workspace. An absolute path to a separate checkout and a symbolic link both failed that check. The demo uses this layout.
 
 ```text
 bike-demo/
@@ -38,7 +38,7 @@ bike-demo/
 For an existing application at the workspace root, copy the generated `bike-demo/chartur/` directory into the root and add `"chartur"` to the existing workspace members. The demo's [workspace](../examples/blood/workspace.blood) contains this declaration.
 
 ```blood
-Workspace { members: [".", "chartur"], toolchain: "0.0.28" }
+Workspace { members: [".", "chartur"], toolchain: "0.0.30" }
 ```
 
 Add the dependency to the application's [package manifest](../examples/blood/package.blood). The path is relative to that manifest. For an app in a sibling directory, use `"../chartur"` and list both directories as workspace members.
