@@ -35,6 +35,7 @@ footer{padding:32px 0;border-top:1px solid var(--line)}
 @media(max-width:920px){.hero,#embed{grid-template-columns:100%;gap:36px}h1{font-size:clamp(48px,10vw,78px)}p{max-width:55ch}header{height:72px}}
 @media(max-width:500px){button{padding:8px 7px;font-size:13px}.switch{padding:12px 6px;justify-content:space-evenly;gap:0}.brand{font-size:22px;gap:6px}.brand img{width:29px;height:29px}nav,.links{gap:14px;font-size:14px}.btn{padding:13px}.more{padding:32px 22px}.hero{padding:35px 0}pre{font-size:12px}}
 #fit{display:grid;grid-template-columns:42fr 55fr;gap:5%;border-top:1px solid var(--line);padding:clamp(42px,5vw,76px) 0}
+@media(min-width:1160px){#fit{grid-template-columns:1fr minmax(682px,1.4fr)}}
 #fit>*{min-width:0}
 #fit .sample{align-self:start}
 #fit .switch{flex-wrap:wrap}
