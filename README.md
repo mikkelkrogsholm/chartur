@@ -1,12 +1,14 @@
-# Chartur 0.3.1
+# Chartur 0.4.0
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.3.1/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.4.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
-[Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [0.2 engine verification](docs/verification-02.md)
+[Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [0.4 engine verification](docs/verification-04.md)
+
+[**Try the label demo**](https://mikkelkrogsholm.github.io/chartur/#fit) · Switch between narrow columns, horizontal bars and the size Chartur recommends. In the 500-chart test, full label coverage rose from 447 to 491 charts.
 
 ## Embed a chart with one file
 

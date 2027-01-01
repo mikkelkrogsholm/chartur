@@ -26,6 +26,8 @@ If an annotated chart still has incomplete coverage, the planner also tries a sq
 
 For classic charts with 2–32 categories on the x axis, two staggered rows can make room for more names. If even two rows would shorten names, Chartur can rotate the labels 90 degrees counterclockwise at the original font size. This requires at least three font sizes between adjacent ticks and enough height for the longest name to take at most a quarter of the plot. The same layout rules apply when rendering a size directly.
 
+When a reference label cannot sit beside its line, Chartur looks for space above the plot for a matching dashed key and the full label. For a horizontal bar whose value would run past the available space, Chartur tries placing the number just above the bar’s end. The number must fit along the bar and clear the preceding row. These fallbacks leave the plot bounds unchanged.
+
 The first difference in this list determines which layout wins.
 
 1. More notes placed

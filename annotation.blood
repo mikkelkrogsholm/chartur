@@ -190,6 +190,25 @@ fn emit_callout(mut svg: str, mut m: Mask, note: Bubble, pin: Spot, p: Palette, 
     }
 }
 
+// A crowded reference line can still be identified by a matching key in
+// the gap above the plot. Keep the entire key clear of marks at the top.
+priv fn reference_key(mut svg: str, label: str, l: Layout, m: Mask, p: Palette) -> bool {
+    let width = text_width(label,l.font)+16.0
+    let y = l.top-l.font*1.95
+    let h = l.font*1.65
+    let sample = 25.0f64
+    if width+sample > l.right-l.left || y < 0.0 { return false }
+    let x = l.right-width
+    if !available(m,x-sample,y,width+sample,h) {
+        x = l.left+sample
+        if !available(m,l.left,y,width+sample,h) { return false }
+    }
+    svg.push("<path d=\"M${px(x-sample)} ${px(y+l.font*0.84)}h${px(sample)}\" stroke=\"${p.muted}\" stroke-width=\"1.4\" stroke-dasharray=\"5 4\"/>")
+    svg.push("<rect x=\"${px(x)}\" y=\"${px(y)}\" width=\"${px(width)}\" height=\"${px(h)}\" fill=\"${p.bg}\"/>")
+    write_text(mut svg,"reference",x+8.0,y+l.font*1.16,l.font,p.ink,"start",700,label,"")
+    true
+}
+
 fn annotate(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut coverage: Coverage, mut issues: Vec<str>) -> u64 {
     let s = chart.spec
     if s.annotations.is_empty() && s.reference.is_none() { return 0 }
@@ -218,8 +237,10 @@ fn annotate(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, mut
         }
         if note.fit {
             emit_callout(mut svg,mut m,note,Spot {x:0.0,y:0.0},p,p.muted,l.font,"",true)
-        } else { coverage.missing_reference_label = true
-            issues.push("Reference line is visible but its label did not fit.") }
+        } else if !reference_key(mut svg,label,l,m,p) {
+            coverage.missing_reference_label = true
+            issues.push("Reference line is visible but its label did not fit.")
+        }
         if l.sideways { block(mut m,at-2.0,l.top,at+2.0,l.bottom) }
         else { block(mut m,l.left,at-2.0,l.right,at+2.0) }
     }

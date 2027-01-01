@@ -34,3 +34,21 @@ pre{background:#e5ebe0;border-radius:14px;overflow:auto;padding:5%;font:14px/1.6
 footer{padding:32px 0;border-top:1px solid var(--line)}
 @media(max-width:920px){.hero,#embed{grid-template-columns:100%;gap:36px}h1{font-size:clamp(48px,10vw,78px)}p{max-width:55ch}header{height:72px}}
 @media(max-width:500px){button{padding:8px 7px;font-size:13px}.switch{padding:12px 6px;justify-content:space-evenly;gap:0}.brand{font-size:22px;gap:6px}.brand img{width:29px;height:29px}nav,.links{gap:14px;font-size:14px}.btn{padding:13px}.more{padding:32px 22px}.hero{padding:35px 0}pre{font-size:12px}}
+#fit{display:grid;grid-template-columns:42fr 55fr;gap:5%;border-top:1px solid var(--line);padding:clamp(42px,5vw,76px) 0}
+#fit>*{min-width:0}
+#fit .sample{align-self:start}
+#fit .switch{flex-wrap:wrap}
+#fit button{min-height:44px}
+#fit-summary{padding:14px 20px 0;font-size:15px;line-height:1.45}
+#fit-chart{overflow-x:auto;min-height:340px}
+#fit-chart svg{display:block;margin:auto}
+#fit-chart:focus-visible{outline:2px solid #217254;outline-offset:-3px}
+#fit .note{flex-wrap:wrap}
+#districts{max-width:43ch;font-size:15px}
+#districts summary{font-weight:bold;cursor:pointer;padding:9px 0}
+#districts table{border-collapse:collapse;width:100%;margin:8px 0}
+#districts th,#districts td{padding:7px 0;border-bottom:1px solid var(--line);text-align:left}
+#districts tr>*:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#districts tbody th{font-weight:normal}
+@media(max-width:920px){#fit{grid-template-columns:100%;gap:24px}}
+@media(max-width:500px){#fit{padding:32px 0}#fit p{margin-bottom:10px}#fit-summary{padding:12px 14px 0}#fit .sample{margin:0 max(-5vw,-13px)}header{gap:10px;flex-wrap:wrap;height:auto;min-height:72px;padding:12px 0}header nav{gap:12px}}

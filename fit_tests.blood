@@ -23,7 +23,7 @@ test "tall plots preserve long category names and the original size stays unchan
     assert l.bottom-l.top >= l.h*0.5
 }
 
-test "an alternate aspect ratio can place a note and reference that compete for space" {
+test "a note and competing reference now fit at the requested size" {
     let c = Chart {
         spec:Spec {kind:"line",title:"Q",width:740,height:510,reference:.Some(0.0),
             reference_label:"Baseline",annotations:[Annotation {row:1,text:"Peak during construction"}]},
@@ -32,8 +32,59 @@ test "an alternate aspect ratio can place a note and reference that compete for 
             Series {name:"A1",values:[-2.0,5.0,1.0,-3.0,4.0,0.0,-4.0,3.0,-1.0,-5.0,2.0,-2.0]}]
     }
     let plan = fit(c)
-    assert plan.error.is_empty() && plan.width == 1920 && plan.height == 640
+    assert plan.error.is_empty() && plan.width == c.spec.width && plan.height == c.spec.height
     assert fit(c).report == plan.report
+    c.spec.width = plan.width
+    c.spec.height = plan.height
+    let out = render(c)
+    assert out.error.is_empty() && complete(out.coverage,1)
+}
+
+test "a dashed key keeps a crowded reference visible without shrinking the plot" {
+    let c = Chart {
+        spec:Spec {kind:"bar",width:360,height:420,title:"Capacity",reference:.Some(4.0),reference_label:"A & B"},
+        categories:["A","B","C","D"],
+        series:[Series {name:"Q",values:[8.0,9.0,8.0,9.0]}]
+    }
+    let out = render(c)
+    assert out.error.is_empty() && !out.coverage.missing_reference_label
+    assert out.svg.contains("data-role=\"reference\"") && out.svg.contains(">A &amp; B</text>")
+    assert out.svg.split("stroke-dasharray=\"5 4\"").len() == 3
+    assert fit(c).width == 360
+    c.spec.reference_label = "A label so long that a single line would extend far beyond the available plot width on this screen"
+    let crowded = render(c)
+    assert crowded.coverage.missing_reference_label && crowded.report.contains("label did not fit")
+}
+
+test "a horizontal edge value needs room above its bar" {
+    let c = Chart {
+        spec:Spec {kind:"horizontal",width:420,height:580,title:"Capacity"},
+        categories:["A","B","C","D","E","F"],
+        series:[Series {name:"Q",values:[1.0,-10.0,5.0,4.0,5.0,4.0]}]
+    }
+    let tall = render(c)
+    assert tall.error.is_empty() && tall.coverage.skipped_values == 0
+    assert tall.svg.contains(">-10</text>")
+    c.spec.height = 320
+    let short = render(c)
+    assert short.coverage.skipped_values == 1
+    assert short.report.contains("Omitted 1 bar labels")
+}
+
+test "an alternate aspect ratio makes room for a note in dense stacks" {
+    let c = Chart {
+        spec:Spec {kind:"stacked",title:"Q",width:740,height:510,reference:.Some(0.0),
+            reference_label:"Baseline",annotations:[Annotation {row:1,text:"Peak during construction"}]},
+        series:[Series {name:"A0"},Series {name:"A1"},Series {name:"A2"}]
+    }
+    for i in 0..28 {
+        c.categories.push("$i")
+        for j in 0..3 {
+            c.series[j].values.push(((i*7+j*3)%11).to_f64()-5.0)
+        }
+    }
+    let plan = fit(c)
+    assert plan.error.is_empty() && plan.width == 1920 && plan.height == 640
     c.spec.width = plan.width
     c.spec.height = plan.height
     let out = render(c)

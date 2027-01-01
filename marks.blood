@@ -57,7 +57,7 @@ fn path_marks(mut svg: str, chart: Chart, l: Layout, p: Palette, index: u64, fil
     }
 }
 
-fn bar_labels(mut svg: str, s: Spec, l: Layout, p: Palette, value: f64, center: f64, extent: f64, span: f64) -> bool {
+fn bar_labels(mut svg: str, s: Spec, l: Layout, p: Palette, value: f64, center: f64, extent: f64, span: f64, thickness: f64) -> bool {
     let size = l.font*0.94
     let label = if detached_unit(s) { axis_label(s,value,0.0001) } else { format_value(s,value) }
     let w = text_width(label,size)
@@ -65,7 +65,14 @@ fn bar_labels(mut svg: str, s: Spec, l: Layout, p: Palette, value: f64, center: 
         if span < size*1.35 { return false }
         let right = value >= 0.0
         let x = if right { extent+7.0 } else { extent-7.0 }
-        if (right && x+w > l.w-l.pad*0.5) || (!right && x-w < l.left) { return false }
+        if (right && x+w > l.w-l.pad*0.5) || (!right && x-w < l.left) {
+            // At the plot edge, tuck the number above the same bar only
+            // when the gap to the adjacent bar can hold the whole line.
+            let y = center-thickness*0.5-size*0.45
+            if span-thickness < size*1.8 || y-size < l.top || w > std.f64.abs(extent-map_value(l,0.0)) { return false }
+            write_text(mut svg,"value",extent,y,size,p.ink,if right { "end" } else { "start" },700,label,"")
+            return true
+        }
         write_text(mut svg,"value",x,center+size*0.34,size,p.ink,if right { "start" } else { "end" },700,label,"")
     } else {
         if span < w+6.0 { return false }
@@ -142,7 +149,7 @@ fn marks(mut svg: str, chart: Chart, l: Layout, p: Palette, dense: Dense, n: u64
                 if w < 1.0 || h < 1.0 { tiny += 1 }
                 let attr = if n == 1 && s.highlight >= 0 && !focus { " fill-opacity=\"0.8\"" } else { "" }
                 svg.push("<rect data-row=\"$i\" x=\"${px(x)}\" y=\"${px(y)}\" width=\"${px(w)}\" height=\"${px(h)}\" fill=\"$use_color\"$attr/>\n")
-                if s.recipe.is_empty() && s.labels && s.annotations.is_empty() && s.reference.is_none() && n == 1 && !stacked && !bar_labels(mut svg,s,l,p,v,category,b,band) { omitted += 1 }
+                if s.recipe.is_empty() && s.labels && s.annotations.is_empty() && s.reference.is_none() && n == 1 && !stacked && !bar_labels(mut svg,s,l,p,v,category,b,band,piece) { omitted += 1 }
             }
         }
         svg.push("</g>\n")

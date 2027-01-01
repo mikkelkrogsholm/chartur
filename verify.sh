@@ -17,6 +17,7 @@ for suite in stress annotations dumbbell difference gallery; do
     node tests/bench.cjs "--$suite"
 done
 node tests/fit.cjs
+node tests/fit-extra.cjs
 node tests/bench-text.cjs
 node tests/page.cjs
 node tests/studio.cjs --screenshots
