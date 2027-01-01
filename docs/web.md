@@ -2,7 +2,7 @@
 
 For plain HTML, see the [one-file web component](element.md). Use this ES module for the programmatic API.
 
-[Download chartur.mjs](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.7.0/chartur.mjs) or copy `build/chartur.mjs` into your site. This ES module contains the same Blood WebAssembly engine as Chartur Studio. It makes no network requests and needs no package dependencies or separate Wasm file.
+[Download chartur.mjs](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.0/chartur.mjs) or copy `build/chartur.mjs` into your site. This ES module contains the same Blood WebAssembly engine as Chartur Studio. It makes no network requests and needs no package dependencies or separate Wasm file.
 
 From a source checkout, run `./build.sh` to compile the engine. To bundle an existing `build/chartur.wasm`, run `node build-module.cjs`. Serve the module with a JavaScript MIME type such as `text/javascript`. Use a local HTTP server during development. For a file you can open directly from disk, use [Chartur Studio](../Chartur.html) or save the output of `html()`.
 
@@ -60,6 +60,7 @@ chart.destroy()
 | `options.csv` | Optional CSV, TSV or semicolon-separated text. Defaults to an empty string. |
 | `options.responsive` | Defaults to `true`. Pass `false` for the chart’s specified width and height without automatic resizing. |
 | `options.inspect` | Defaults to `false`. Pass `true` for pointer, touch and keyboard inspection. |
+| `options.link` | Optional nonempty group name. Enables inspection and links charts in the same document. |
 | `options.table` | Defaults to `false`. Pass `true` for a native **View data** disclosure beneath the SVG. |
 | `options.onError` | Optional function called with the error from a background resize. |
 | `chart.update(nextSpec, nextCsv = '')` | Replace the whole input, redraw immediately and return the new report. Pass the CSV again when updating CSV-backed charts. |
@@ -81,6 +82,19 @@ Point at a mark or tap the plot. A direct hit on a circle or rectangle selects i
 Tab to focus the slider. Right and Down step forward in source order. Left and Up step back. Home and End select the endpoints, and Escape dismisses the callout. Page Up and Page Down scroll a long callout. The slider's accessible value includes the row number, facet, label and values. Keyboard access includes missing and overlapping rows and all original observations in compact line and area charts, even when the path skips vertices.
 
 Inspection requires a live browser mount. `render()` and `html()` remain static. The optional geometry comes from the same layout pass as the SVG. A resize recomputes positions and reuses the table. A failed data update leaves the last drawing visible with inspection disabled until the next successful update.
+
+## Compare charts at the same x
+
+```js
+const visits = mount(left, visitsSpec, { link: 'weekly' })
+const orders = mount(right, ordersSpec, { link: 'weekly', table: true })
+```
+
+Hover, tap or step through one chart. Each matching chart shows its own values without moving keyboard focus. Escape clears the group. A linked chart requires inspection, so omit `inspect` or set it to `true`. Group names are case-sensitive after trimming. The [HTML element](element.md) can join the same group.
+
+Rows can be in any order. Chartur matches the exact category label, ISO date on a `dateX` axis, or numeric x value, including parsed CSV numbers. These three axis types stay separate. Faceted charts also require the same facet name. A match must be unique in both charts. Missing or repeated keys leave the other chart clear, while a matching row with a missing measurement still shows **Missing**.
+
+Updating a peer checks the active key against the new data. A focused chart keeps its selection across updates only when the key still matches uniquely. Removing or destroying the active chart clears its peers. Groups stay within a single document.
 
 ## Read the table
 
@@ -115,6 +129,6 @@ Use the original JSON string when checking duplicate fields or exact numeric lit
 
 ## Verify the module
 
-Run `node tests/module.cjs --node` to compare exports against the Wasm engine without browser dependencies. With Playwright Core and its browsers installed, run `node tests/module.cjs`, `node tests/table.cjs` and `node tests/inspect.cjs` to check imports, updates, resize recovery, escaped text and cleanup in Chromium, Firefox and WebKit. Append one or more browser names to select a subset.
+Run `node tests/module.cjs --node` to compare exports against the Wasm engine without browser dependencies. With Playwright Core and its browsers installed, run `node tests/module.cjs`, `node tests/table.cjs`, `node tests/inspect.cjs` and `node tests/link.cjs` to check imports, updates, resize recovery, escaped text and cleanup in Chromium, Firefox and WebKit. Append one or more browser names to select a subset.
 
 Calculated cells show ≈ when the displayed value is rounded for readability. The full value is available in the cell title and its numeric `data-value` attribute. Input values keep their precision.

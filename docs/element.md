@@ -1,6 +1,6 @@
 # Chartur in one file
 
-[Download chartur.js](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Try two charts](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Download the starter ZIP](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.7.0/Chartur-Embed.zip)
+[Download chartur.js](https://mikkelkrogsholm.github.io/chartur/chartur.js) · [Try two charts](https://mikkelkrogsholm.github.io/chartur/quickstart.html) · [Download the starter ZIP](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.8.0/Chartur-Embed.zip)
 
 Put `chartur.js` beside your HTML. Load it once per page. The classic script registers the `chartur-chart` custom element and includes the Blood WebAssembly engine. The JavaScript wrapper handles browser events, fetching and responsive layout. No build step or external runtime dependencies are required.
 
@@ -36,7 +36,18 @@ Add the boolean `inspect` attribute to explore the chart with a mouse, touch or 
 - Tab to the chart to focus the row slider. Right or Down moves to the next source row. Left or Up moves back. Home and End jump to the first and last rows. Page Up and Page Down scroll a long callout.
 - Press Escape or tap outside to dismiss the values. Each chart has one keyboard stop for inspection. The table controls keep their own stops.
 
-Keyboard navigation reaches every input row, including coincident points, gaps and rows omitted from compact line paths. For grouped and stacked bars the callout covers the whole category. Reference lines have no observation of their own. Use `::part(callout)` for styling. Remove `inspect` to disable the control. The guide and callout stay out of `toSVG()`.
+Keyboard navigation reaches every input row, including coincident points, gaps and rows omitted from compact line paths. For grouped and stacked bars the callout covers the whole category. Reference lines have no observation of their own. Use `::part(callout)` for styling. Remove both `inspect` and `link` to disable the control. The guide and callout stay out of `toSVG()`.
+
+## Compare readings
+
+```html
+<chartur-chart link="weekly" data="visits.csv" x="Day" y="Visits"></chartur-chart>
+<chartur-chart link="weekly" data="orders.csv" x="Day" y="Orders"></chartur-chart>
+```
+
+A nonempty `link` enables inspection. Use the same name on charts in one document. Point at Wednesday or reach it with the arrow keys to see both readings, even if the rows are ordered differently. Escape clears the group. Keep `inspect` when removing `link` to continue exploring a chart independently.
+
+The x value and axis type must match exactly. Facets must also have the same name. Missing or duplicate keys leave the other chart clear. See [matching rules and module usage](web.md#compare-charts-at-the-same-x).
 
 ## Read the values
 
@@ -82,6 +93,6 @@ For direct programmatic rendering, use the [ES module](web.md). Sites with restr
 
 ## Verification
 
-Run `./build.sh`, `node tests/element.cjs`, `node tests/table.cjs` and `node tests/inspect.cjs` with the [browser test prerequisites](../README.md#build-and-verify). The browser tests exercise the offline starter, remote CSV and JSON, theme changes, resizing, removal and reconnection, refresh, failed requests and responses arriving out of order.
+Run `./build.sh`, `node tests/element.cjs`, `node tests/table.cjs`, `node tests/inspect.cjs` and `node tests/link.cjs` with the [browser test prerequisites](../README.md#build-and-verify). The browser tests exercise the offline starter, remote CSV and JSON, theme changes, resizing, removal and reconnection, refresh, failed requests and responses arriving out of order.
 
 Calculated cells show ≈ when the displayed value is rounded for readability. The full value is available in the cell title and its numeric `data-value` attribute. Input values keep their precision.

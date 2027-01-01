@@ -21,7 +21,7 @@ async function loadText(url,signal) {
 }
 
 class CharturChart extends HTMLElement {
-  static get observedAttributes() { return [...inputs,...fields,'table','inspect'] }
+  static get observedAttributes() { return [...inputs,...fields,'table','inspect','link'] }
   constructor() {
     super()
     const root = this.attachShadow({mode:'open'})
@@ -119,11 +119,13 @@ class CharturChart extends HTMLElement {
         spec = {...parsed,...overrides}
       }
       const table = this.hasAttribute('table')
-      const inspect = this.hasAttribute('inspect')
-      if (this._chart && this._table === table && this._inspect === inspect) this._chart.update(spec,csv)
-      else this._chart = mount(this._host,spec,{csv,table,inspect,onError:e=>this._fail(e,true)})
+      const link = this.getAttribute('link') ?? undefined
+      const inspect = this.hasAttribute('inspect') || link!==undefined
+      if (this._chart && this._table === table && this._inspect === inspect && this._link === link) this._chart.update(spec,csv)
+      else this._chart = mount(this._host,spec,{csv,table,inspect,link,onError:e=>this._fail(e,true)})
       this._table = table
       this._inspect = inspect
+      this._link = link
       this._error = null
       this._status.textContent = ''
       this.dispatchEvent(new CustomEvent('chartur-ready',{detail:this.report,bubbles:true}))

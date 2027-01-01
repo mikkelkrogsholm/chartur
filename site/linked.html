@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How much detail fits in 500 kB? · Linked charts in Chartur</title>
+<meta name="description" content="Use two linked SVG charts to explore the file size and color error of five images traced by Kontur. Built with Chartur and Blood.">
+<link rel="icon" href="data:,">
+<script defer src="./chartur.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:0 clamp(14px,4vw,70px) 4rem;max-width:1390px;background:#f6f6ed;color:#123e36;font:17px/1.53 system-ui,sans-serif}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;font-size:.95rem}
+header{border-bottom:1px solid #aebdb6;padding:20px 0}
+header b{font-size:1.35rem;letter-spacing:-.055em}
+a{color:inherit;text-underline-offset:.18em}
+a:hover{color:#ac350e}
+h1{font:normal clamp(40px,6.1vw,88px)/1 Georgia,serif;letter-spacing:-.055em;text-wrap:balance;margin:.6em 0 .3em}
+h1 em{color:#ae3b16}
+p{max-width:70ch;text-wrap:pretty}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:2rem 0 1.4rem;align-items:start}
+chartur-chart{min-width:0;display:block;background:white;border-radius:12px;padding:clamp(4px,1vw,14px);border:1px solid #d5dad6}
+chartur-chart::part(summary){border-top:1px solid #dee5df;color:#123e36}
+.note{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(20px,4vw,50px)}
+h2{font-size:1.1rem;margin:0}
+.note p{margin:.5rem 0 0}
+footer{padding-top:20px;border-top:1px solid #aebdb6;margin-top:2rem}
+code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:850px){.pair,.note{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><b>Chartur</b><span>Linked charts &nbsp; / &nbsp; Field notes 01</span></header>
+<main>
+<h1>How much detail fits in <em>500&nbsp;kB?</em></h1>
+<p>Choose Harbor in either chart. The first chart shows how much smaller the SVG gets. The second shows what happens to its colors. Point, tap or use Tab and the arrow keys to follow one picture across both charts.</p>
+<div class="pair">
+<chartur-chart link="kontur" table type="horizontal" title="SVG size in kB" x="Picture" y="Original,Fit" height="385">
+<script type="text/csv">
+Picture,Original,Fit
+Puffin,8.028,8.028
+Harbor,4925.258,442.615
+Bicycle,82.04,82.04
+Ribbon,64.734,64.734
+Coffee,764.069,301.413
+</script>
+</chartur-chart>
+<chartur-chart link="kontur" table type="horizontal" title="Mean color error" x="Picture" y="Original,Fit" height="385">
+<script type="text/csv">
+Picture,Original,Fit
+Puffin,0.819,0.819
+Harbor,6.065,19.782
+Bicycle,4.592,4.592
+Ribbon,1.352,1.352
+Coffee,3.994,5.851
+</script>
+</chartur-chart>
+</div>
+<div class="note">
+<div><h2>Harbor lost 91% of its bytes</h2>
+<p>The detailed trace used 429,394 nodes. With a 500 kB target it used 30,006. Its color error more than tripled. Coffee met the same target with a smaller change in color. The other three images already fit.</p></div>
+<div><h2>How to read the pair</h2>
+<p>Original is Kontur’s automatic SVG. Fit is the result after applying the size target. Each kB is 1,000 bytes. Error is the mean absolute difference in color channels on a 0–255 scale. Lower is closer to the input. Measurements use Chromium.</p></div>
+</div>
+</main>
+<footer><span>Both elements use <code>link="kontur"</code>.</span><a href="chartur.js" download>Get chartur.js ↓</a><a href="linked.html" download>Save this page ↓</a><a href="https://github.com/mikkelkrogsholm/kontur/blob/v0.16.0/docs/fit.md">Source measurements ↗</a></footer>
+</html>

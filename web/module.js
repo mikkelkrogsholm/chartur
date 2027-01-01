@@ -64,7 +64,9 @@ export function mount(element, spec, options = {}) {
   const doc = element?.ownerDocument;
   const win = doc?.defaultView;
   if (!win || !(element instanceof win.HTMLElement)) throw TypeError('Expected an HTML container');
-  const {csv = '', responsive = true, table = false, inspect = false, onError} = options;
+  const {csv = '', responsive = true, table = false, link, inspect = link!==undefined, onError} = options;
+  if (link!==undefined && (typeof link!=='string' || !link.trim() || !inspect))
+    throw TypeError('Expected a nonempty link name with inspection enabled');
   if (typeof inspect !== 'boolean') throw TypeError('Expected a boolean for inspect');
   if (typeof table !== 'boolean') throw TypeError('Expected a boolean for table');
   if (typeof responsive !== 'boolean') throw TypeError('Expected a boolean for responsive');
@@ -101,9 +103,10 @@ export function mount(element, spec, options = {}) {
       view?.layout(result);
     } else {
       const data = table || inspect ? disclosure(doc,input.result.table,next,table) : null;
-      const upcoming = inspect ? inspector(doc,next,data,result) : null;
+      const upcoming = inspect ? inspector(doc,next,data,result,link?.trim(),result.report.data ?? input.spec) : null;
       const focus = details?.querySelector('summary:focus,section:focus')?.localName;
       const exploring = view?.slider.matches(':focus');
+      const key = view?.current;
       if (table) data.open = details?.open ?? false;
       delete input.result.table;
       view?.stop();
@@ -114,7 +117,8 @@ export function mount(element, spec, options = {}) {
       if (details) element.replaceChildren(plot,details);
       else element.replaceChildren(plot);
       if (focus) details?.querySelector(focus)?.focus({preventScroll:true});
-      if (exploring) view?.slider.focus({preventScroll:true});
+      view?.connect();
+      if (exploring) view?.restore(key);
     }
     current = input;
     svg = next;
@@ -185,8 +189,8 @@ export function mount(element, spec, options = {}) {
   if (observer || inspect) {
     let attached = element.isConnected;
     removal = new win.MutationObserver(() => {
-      if (plot.parentNode !== element || !plot.contains(svg) || (attached && !element.isConnected)) destroy();
-      else if (element.isConnected) attached = true;
+      if (element.ownerDocument !== doc || plot.parentNode !== element || !plot.contains(svg) || (attached && !element.isConnected)) destroy();
+      else if (!attached && element.isConnected) { attached = true; view?.connect() }
     });
     removal.observe(doc,{childList:true,subtree:true});
     const root = element.getRootNode();

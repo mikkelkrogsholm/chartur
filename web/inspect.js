@@ -1,6 +1,51 @@
+// Both bundles can join a document's group. Only the active chart sends a
+// key, and only its peers receive it. No DOM events carry chart data.
+function joinCursor(doc, name, source, receive) {
+  const symbol = Symbol.for('chartur.cursor.v1');
+  if (!doc[symbol]) Object.defineProperty(doc,symbol,{value:new Map(),configurable:true});
+  const groups = doc[symbol];
+  const group = groups.get(name) || {members:new Set()};
+  groups.set(name,group);
+
+  // The CSV report already contains parsed columns. JSON has the same
+  // shape. Never use formatted ticks, display names for numbers or pixels.
+  const numeric = source.xs?.length > 0;
+  const kind = source.dateX ? 'date' : numeric ? 'number' : 'label';
+  const byKey = new Map();
+  const keys = (numeric ? source.xs : source.categories).map((value,i)=>{
+    const key = JSON.stringify([kind,source.facet?.[i],value]);
+    byKey.set(key,byKey.has(key) ? undefined : i);
+    return key;
+  });
+  function follow(key) { receive(byKey.get(key)) }
+  group.members.add(follow);
+  if (group.owner) follow(group.key);
+  function publish(owner,key) {
+    group.owner = owner;
+    group.key = key;
+    for (const peer of group.members) if (peer!==follow) peer(key);
+  }
+  function dismiss() {
+    if (group.owner===follow) publish();
+  }
+  return {
+    get following() { return group.owner && group.owner!==follow },
+    get current() { return group.owner===follow ? group.key : undefined },
+    lookup:key=>byKey.get(key),
+    select(i) { publish(follow,byKey.get(keys[i])===i ? keys[i] : undefined) },
+    dismiss,
+    leave() {
+      dismiss();
+      group.members.delete(follow);
+      if (!group.members.size) groups.delete(name);
+      if (!groups.size) delete doc[symbol];
+    }
+  };
+}
+
 // The overlay is a sibling of the SVG. Its labels come from the same
 // localized table as View data, including derived values and missing cells.
-function inspector(doc, svg, data, result) {
+function inspector(doc, svg, data, result, link, source) {
   function node(tag, name, text) {
     const n = doc.createElement(tag);
     if (name) n.setAttribute('data-chartur-'+name,'');
@@ -63,10 +108,24 @@ function inspector(doc, svg, data, result) {
     slider.setAttribute('aria-valuetext',spoken.join(', '));
     selected = index;
   }
-  function hide() {
+  let cursor, restoring = false;
+  function conceal() {
     line.hidden = card.hidden = true;
     doc.removeEventListener('keydown',escape);
     doc.removeEventListener('pointerdown',outside,true);
+  }
+  function hide() {
+    if (cursor?.following) return;
+    conceal();
+    cursor?.dismiss();
+  }
+  function connect() {
+    if (!link || cursor || !stage.isConnected || stage.ownerDocument!==doc) return;
+    cursor = joinCursor(doc,link,source,index=>{
+      conceal();
+      pinned = false;
+      if (index!==undefined && stage.ownerDocument===doc) paint(index);
+    });
   }
   function outside(event) {
     if (!event.composedPath().includes(stage)) hide();
@@ -75,7 +134,14 @@ function inspector(doc, svg, data, result) {
     if (event.key === 'Escape') hide();
   }
   function show(index) {
-    if (index===selected && !card.hidden) return;
+    connect();
+    if (stage.ownerDocument!==doc || (index===selected && !card.hidden && !cursor?.following)) return;
+    paint(index);
+    doc.addEventListener('keydown',escape);
+    doc.addEventListener('pointerdown',outside,true);
+    cursor?.select(index);
+  }
+  function paint(index) {
     if (index!==selected) describe(index);
     const {panel,point} = indexed[index];
     const {x,y,w,h} = panel;
@@ -109,12 +175,10 @@ function inspector(doc, svg, data, result) {
     const cy = beside ? anchor-ch/2 : (low<sh-high ? high+14 : low-ch-14);
     card.style.left = Math.max(8,Math.min(cx,sw-cw-8))+'px';
     card.style.top = Math.max(8,Math.min(cy,sh-ch-8))+'px';
-    doc.addEventListener('keydown',escape);
-    doc.addEventListener('pointerdown',outside,true);
   }
   function layout({report,inspection}) {
-    const active = !card.hidden && slider.matches(':focus');
-    hide();
+    const active = !card.hidden && (slider.matches(':focus') || cursor?.following);
+    if (!active) hide();
     ({width,height} = report);
     sideways = inspection.sideways;
     indexed = [];
@@ -125,13 +189,12 @@ function inspector(doc, svg, data, result) {
       return panel;
     });
     describe(selected);
-    if (active) show(selected);
+    if (active) paint(selected);
   }
   function reflow() {
     // Below 320 and above 2400 pixels the SVG scales within one layout.
     if (!card.hidden && stage.clientWidth!==measured) {
-      hide();
-      show(selected);
+      paint(selected);
     }
   }
   function locate(event) {
@@ -165,7 +228,11 @@ function inspector(doc, svg, data, result) {
     return best;
   }
   layout(result);
-  slider.onfocus = ()=>{ pinned = true; show(selected) };
+  slider.onfocus = ()=>{
+    if (restoring) return;
+    pinned = true;
+    show(selected);
+  };
   slider.onblur = ()=>{ pinned = false; hide() };
   slider.onkeydown = event=>{
     if (!card.hidden && card.hasAttribute('data-scroll') && ['PageDown','PageUp'].includes(event.key)) {
@@ -182,7 +249,7 @@ function inspector(doc, svg, data, result) {
   stage.onpointermove = event=>{
     if (event.pointerType==='touch' || card.contains(event.target)) return;
     // A relayout can dispatch pointer events under a stationary mouse.
-    if (pinned && event.clientX===lastX && event.clientY===lastY) return;
+    if ((pinned || cursor?.following) && event.clientX===lastX && event.clientY===lastY) return;
     lastX = event.clientX;
     lastY = event.clientY;
     const index = locate(event);
@@ -202,12 +269,24 @@ function inspector(doc, svg, data, result) {
     show(index);
     slider.focus({preventScroll:true});
   };
-  return {stage,slider,layout,reflow,stop(){
-    hide();
-    stage.removeAttribute('data-chartur-inspect');
-    stage.onpointermove = stage.onpointerleave = stage.onclick = null;
-    slider.onfocus = slider.onblur = slider.onkeydown = null;
-    slider.remove();
-    style.remove();
-  }};
+  return {stage,slider,layout,reflow,connect,
+    get current() { return cursor?.current },
+    restore(key) {
+      // Restoring focus after a data change must not broadcast row one.
+      restoring = !!link;
+      slider.focus({preventScroll:true});
+      restoring = false;
+      const index = cursor?.lookup(key);
+      if (index!==undefined) { pinned = true; show(index) }
+    },
+    stop() {
+      cursor?.leave();
+      conceal();
+      stage.removeAttribute('data-chartur-inspect');
+      stage.onpointermove = stage.onpointerleave = stage.onclick = null;
+      slider.onfocus = slider.onblur = slider.onkeydown = null;
+      slider.remove();
+      style.remove();
+    }
+  };
 }

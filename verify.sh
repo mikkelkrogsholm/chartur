@@ -27,6 +27,7 @@ node tests/module.cjs
 node tests/element.cjs
 node tests/table.cjs
 node tests/inspect.cjs
+node tests/link.cjs
 node tests/table-sweep.cjs
 node tests/grammar-studio.cjs --screenshots
 node tests/calendar-studio.cjs
