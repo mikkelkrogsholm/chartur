@@ -37,7 +37,7 @@ The public function returns a new `Series` with the original name and row count.
 
 ## Numerical interpretation
 
-Regression uses supplied numeric x coordinates or zero-based row indices. A single observed point or a constant observed x yields the horizontal mean. Predictions outside the observed x range are extrapolations. A log or square-root display axis does not change the statistical model. Rolling and change use rows, even if x spacing is irregular.
+Regression uses supplied numeric x coordinates, elapsed days for [calendar dates](grammar-input.md#calendar-dates), or zero-based row indices for categories. A single observed point or a constant observed x yields the horizontal mean. Predictions outside the observed x range are extrapolations. A log or square-root display axis does not change the statistical model. Rolling and change use rows, even if x spacing is irregular.
 
 The calculations use double precision. Compensated addition reduces cancellation in totals and rolling means. The regression centers coordinates and rescales x before calculating covariance. Predictions and sums can still round, and observations with different magnitudes can lose significant digits. See [the implementation](../stats.blood) and [the numerical checks](../stats_tests.blood).
 

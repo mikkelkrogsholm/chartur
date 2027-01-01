@@ -94,8 +94,7 @@ fn render_layers(c: Chart, mut svg: str, observations: u64) -> Output {
     let font = std.f64.clamp(width/60.0,11.0,f.font)
     let intervals = std.num.clamp((if sideways { width/100.0 } else { (height-heading)/50.0 }).to_u64(),2u64,9u64)
     let axis = grammar_axis(s.scale,low,high,intervals,zero)
-    let x_axis = category_axis(c,std.num.clamp((width/105.0).to_u64(),2u64,9u64))
-    if !(axis.hi > axis.lo && x_axis.hi > x_axis.lo && axis.step >= 1e-290) {
+    if !(axis.hi > axis.lo && axis.step >= 1e-290) {
         return reject("Range too small to represent. Rescale the data.")
     }
     let pad = std.f64.min(f.pad,width*0.046)
@@ -109,7 +108,15 @@ fn render_layers(c: Chart, mut svg: str, observations: u64) -> Output {
         left = pad+std.f64.max(std.f64.min(width*0.3,longest)+14.0,edge)
         right -= edge
     }
-    if !c.xs.is_empty() {
+    if s.date_x {
+        let half = text_width("0000-00-00",font)*0.5
+        left = std.f64.max(left,pad+half)
+        right -= half
+    }
+    let x_axis = if s.date_x { date_axis(c.xs,std.f64.max(1.0,right-left),font) }
+        else { category_axis(c,std.num.clamp((width/105.0).to_u64(),2u64,9u64)) }
+    if !(x_axis.hi > x_axis.lo) { return reject("Range too small to represent. Rescale the data.") }
+    if !s.date_x && !c.xs.is_empty() {
         let start = display_number(x_axis.lo,x_axis.step,s.locale == "da")
         let end = display_number(x_axis.hi,x_axis.step,s.locale == "da")
         left = std.f64.max(left,pad+text_width(start,font)*0.5)

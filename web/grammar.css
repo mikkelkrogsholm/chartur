@@ -55,7 +55,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) clamp(375px,31vw,530px)
 #expand { margin-left:auto }
 .examples { background:white; border-top:1px solid var(--line); padding:12px var(--pad) 18px; min-width:0 }
 .examples .heading { margin-bottom:10px }
-#gallery { display:grid; grid-template-columns:repeat(8, minmax(0,1fr)); gap:clamp(9px,1vw,20px) }
+#gallery { display:grid; grid-template-columns:repeat(9, minmax(0,1fr)); gap:clamp(9px,1vw,20px) }
 .example { padding:0; gap:8px; text-align:left; font-size:12px; flex-direction:column; align-items:stretch; color:var(--muted); min-width:0 }
 .example[aria-pressed=true] { color:var(--blue) }
 .sample { display:grid; place-items:center; aspect-ratio:12/7; width:100%; overflow:hidden; border-radius:6px;
@@ -111,7 +111,7 @@ pre,#source { font:13px/1.65 var(--mono); tab-size:2 }
 .meta { min-height:48px; color:#106952; font-size:12px }
 #restore { color:var(--blue); padding-inline:4px }
 #restore:disabled { display:none }
-#grid { overflow:auto; border:1px solid var(--line); border-radius:7px }
+#grid { min-height:200px; overflow:auto; border:1px solid var(--line); border-radius:7px }
 table { border-collapse:separate; border-spacing:0; width:100%; text-align:right; font-size:13px; font-variant-numeric:tabular-nums }
 th,td { padding:9px; border-bottom:1px solid var(--line); white-space:nowrap }
 th { font-weight:550 }
@@ -218,3 +218,15 @@ td input:hover { background:#eff5ff }
 @media (max-width:359px) {
   h1 span { display:none }
 }
+
+.axisChoice { margin-bottom:16px }
+.axisChoice .row { flex-wrap:wrap; gap:8px }
+.axisChoice h3 { margin:0; font-size:13px; font-weight:550 }
+.axisChoice [role=group] { display:flex; background:#edf1f7; border-radius:8px; padding:3px }
+.axisChoice button { font-size:12px; min-height:32px; padding:6px 10px; color:var(--muted) }
+.axisChoice [aria-pressed=true] { color:var(--blue); background:white; box-shadow:0 1px 3px #16224b26 }
+.axisChoice p,#data .axisChoice p { margin:6px 0 0; font-size:12px }
+#grid th:has(input) { padding:0 }
+#grid th input { width:100%; min-width:106px; border:0; padding:9px; font:inherit; background:transparent }
+#grid th input:hover { background:#eff5ff }
+@media (forced-colors:active) { .axisChoice [aria-pressed=true] { outline:2px solid Highlight } }

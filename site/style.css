@@ -53,3 +53,6 @@ footer{padding:32px 0;border-top:1px solid var(--line)}
 #districts tbody th{font-weight:normal}
 @media(max-width:920px){#fit{grid-template-columns:100%;gap:24px}}
 @media(max-width:500px){#fit{padding:32px 0}#fit p{margin-bottom:10px}#fit-summary{padding:12px 14px 0}#fit .sample{margin:0 max(-5vw,-13px)}header{gap:10px;flex-wrap:wrap;height:auto;min-height:72px;padding:12px 0}header nav{gap:12px}}
+
+.hero .switch{flex-wrap:wrap}
+@media(max-width:370px){.hero .switch button{padding-inline:5px;font-size:12px}}

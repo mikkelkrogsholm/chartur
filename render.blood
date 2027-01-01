@@ -25,7 +25,8 @@ fn data_json(chart: Chart) -> str {
     }
     json.push("]")
     if !chart.spec.facet.is_empty() { json.push(",\"facet\":${std.json.encode(chart.spec.facet)}") }
-    if !chart.xs.is_empty() { json.push(",\"xs\":${std.json.encode(chart.xs)}") }
+    if chart.spec.date_x { json.push(",\"dateX\":true") }
+    else if !chart.xs.is_empty() { json.push(",\"xs\":${std.json.encode(chart.xs)}") }
     json.push("}")
     move json
 }
@@ -45,6 +46,10 @@ fn result_report(chart: Chart, l: Layout, bytes: u64, placed: u64, issues: Vec<s
     if s.kind == "scatter" || (s.kind == "layers" && !chart.xs.is_empty()) {
         r.push(",\"xDomain\":[${std.json.encode(l.x_axis.lo)},${std.json.encode(l.x_axis.hi)}]")
     }
+    if s.date_x {
+        let dates = [date_text(day) for day in l.x_axis.ticks]
+        r.push(",\"dateX\":true,\"dateTicks\":${std.json.encode(dates)}")
+    }
     r.push("}")
     move r
 }
@@ -54,6 +59,16 @@ fn result_report(chart: Chart, l: Layout, bytes: u64, placed: u64, issues: Vec<s
 pub fn render(chart: Chart) -> Output {
     let error = valid_chart(chart)
     if !error.is_empty() { return reject(error) }
+    if chart.spec.date_x && chart.xs.is_empty() {
+        let copy = chart.clone()
+        prepare_dates(mut copy)
+        if !copy.error.is_empty() { return reject(copy.error) }
+        return render_validated(copy)
+    }
+    render_validated(chart)
+}
+
+fn render_validated(chart: Chart) -> Output {
     let s = chart.spec
     let p = palette(s.theme)
     let rows = chart.categories.len()

@@ -1,0 +1,83 @@
+namespace chartur
+
+test "calendar dates preserve order, repeated days and irregular intervals" {
+    let c = parse_json(r#"{"type":"layers","dateX":true,
+        "categories":["1970-01-03","1969-12-31","1970-01-01","1970-01-01"],
+        "series":[{"name":"Q","values":[7,1,3,3]}],
+        "layers":[{"mark":"line","stat":"regression","y":"Q"}]}"#)
+    assert c.error.is_empty() && c.xs == [2.0,-1.0,0.0,0.0]
+    let panel = panel_data(c,"",false)
+    for i in 0..4 {
+        assert std.f64.abs(panel.data.series[0].values[i]-c.series[0].values[i]) < 1e-10
+    }
+    let out = render(c)
+    assert out.error.is_empty() && out.coverage.possible == 0
+    assert out.report.contains("\"xDomain\":[-1.0,2.0]")
+    assert out.svg.contains("data-date=\"1969-12-31\"")
+    assert out.svg.contains("data-date=\"1970-01-01\"")
+}
+
+test "CSV dates use Gregorian day counts and identify the bad cell" {
+    let s = Spec {kind:"layers",recipe:"scatter",date_x:true,x:"When"}
+    let leap = parse_csv("Q,When\n1,2000-02-28\n3,2000-02-29\n5,2000-03-01",s)
+    assert leap.error.is_empty() && leap.xs[2]-leap.xs[0] == 2.0
+    assert render(leap).error.is_empty()
+    let century = parse_csv("Q,When\n1,1900-02-28\n2,1900-03-01",s)
+    assert century.error.is_empty() && century.xs[1]-century.xs[0] == 1.0
+    assert parse_csv("Q,When\n1,1900-02-28\n2,1900-02-29",s).error.contains("row 3, byte 8")
+    for value in ["2023-02-29","2024-02-30","2024-04-31","2024-00-01","2024-2-29","2024-02-29T00:00:00Z","2024-02-29 "] {
+        assert parse_csv("Q,When\n1,$value",s).error.contains("dateX")
+    }
+}
+
+test "typed dates share their projection between render, fit and HTML" {
+    let c = Chart {spec:Spec {kind:"layers",date_x:true,locale:"da",layers:[Layer {mark:"point",y:"Q"}]},
+        categories:["2024-02-29","2024-02-29"],series:[Series {name:"Q",values:[1.0,4.0]}]}
+    let out = render(c)
+    assert out.error.is_empty() && out.report.contains("\"dateTicks\":[\"2024-02-29\"]")
+    assert out.svg.split("data-date=").len() == 2
+    assert fit(c).report.contains(out.report)
+    let page = render_page(c)
+    assert page.error.is_empty() && page.html.contains(">Dato</th>")
+    assert !page.html.contains(">X</th>") && c.xs.is_empty()
+    c.xs = [0.0,1.0]
+    assert render(c).error.contains("disagree")
+    c.xs = [1e99,1e99]
+    assert !render(c).error.is_empty()
+    c.xs = []
+    c.categories[1] = "2021-02-29"
+    assert render(c).error.contains("row 2")
+    assert fit(c).error.contains("row 2") && render_page(c).error.contains("row 2")
+}
+
+test "a day axis has bounded increasing ticks and exact endpoint coverage" {
+    for values in [[-719528.0f64,2932896.0],[-1000.0,1000.0],[0.0,366.0],[-1.0,2.0],[4.0,4.0]] {
+        for width in [80.0f64,321.0,749.0,2300.0] {
+            let axis = date_axis(values,width,11.0)
+            assert axis.ticks.len() <= 36
+            assert axis.ticks[0] == values[0] && axis.ticks[axis.ticks.len()-1] == values[1]
+            assert axis.hi > axis.lo
+            for i in 1..axis.ticks.len() {
+                let delta = axis.ticks[i]-axis.ticks[i-1]
+                assert delta*width/(axis.hi-axis.lo) > text_width("0000-00-00",11.0)
+            }
+        }
+    }
+}
+
+test "date mode is explicit and incompatible bindings are rejected" {
+    let plain = parse_json(r#"{"type":"layers","categories":["2024-02-28","2024-03-20"],
+        "series":[{"name":"Q","values":[1,2]}],"layers":[{"mark":"line","y":"Q"}]}"#)
+    assert plain.error.is_empty() && plain.xs.is_empty()
+    assert render(plain).coverage.possible == 2
+    let s = plain.spec.clone()
+    s.date_x = true
+    let csv = "Day,Q\n2024-02-28,1\n2024-03-20,2"
+    s.numeric_x = true
+    assert parse_csv(csv,s).error.contains("numericX")
+    s.numeric_x = false
+    s.layers[0].mark = "bar"
+    assert parse_csv(csv,s).error.contains("dateX")
+    assert !parse_json(r#"{"type":"layers","dateX":true,"xs":[1],
+        "categories":["1970-01-02"],"series":[{"name":"Q","values":[1]}],"recipe":"scatter"}"#).error.is_empty()
+}

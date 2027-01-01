@@ -1,0 +1,11 @@
+{
+  "type": "layers",
+  "title": "Visits on survey days",
+  "source": "Illustrative data",
+  "dateX": true,
+  "x": "Day",
+  "layers": [
+    { "mark": "line", "y": "Visits" },
+    { "mark": "point", "y": "Visits" }
+  ]
+}

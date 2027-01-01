@@ -22,8 +22,8 @@
     <button class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" disabled><i data-icon="undo"></i></button>
     <button class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl or ⌘ Shift Z)" disabled><i data-icon="redo"></i></button>
   </div>
-  <input id="file" type="file" accept=".json,application/json" hidden>
-  <button id="open" aria-label="Open JSON file" title="Open a layered chart specification"><i data-icon="folder"></i><span>Open file</span></button>
+  <input id="file" type="file" accept=".json,.csv,.tsv,application/json,text/csv,text/tab-separated-values" hidden>
+  <button id="open" aria-label="Open JSON, CSV or TSV file" title="Open layered JSON or a CSV or TSV table with labels first and numbers after"><i data-icon="folder"></i><span>Open file</span></button>
   <button id="saveJSON" class="outline" aria-label="Download JSON" title="Download editable specification"><i data-icon="download"></i>JSON</button>
   <button id="saveHTML" class="outline" aria-label="Download HTML" title="Download a responsive chart with an accessible data table"><i data-icon="download"></i>HTML</button>
   <button id="saveSVG" class="primary" aria-label="Download SVG" title="Download scalable vector graphic"><i data-icon="download"></i>SVG</button>
@@ -59,6 +59,7 @@
         <h2>Drawing order</h2>
         <button id="add"><i data-icon="plus"></i>Add layer</button>
       </div>
+      <div id="layerAxis"></div>
       <div id="recipe"></div><div id="stack"></div>
       <div id="settings"></div>
     </section>
@@ -83,8 +84,9 @@
         <button class="icon" id="back" title="Previous rows" aria-label="Previous rows"><i data-icon="left"></i></button>
         <button class="icon" id="forward" title="Next rows" aria-label="Next rows"><i data-icon="right"></i></button>
       </div>
+      <div id="dataAxis"></div>
       <div id="grid" tabindex="0" role="region" aria-label="Source data table"></div>
-      <p>Edit any value. Clear a cell to leave a gap. Change categories and column names in JSON.</p>
+      <p>Edit cells in the table. Clear a number to leave a gap. Change column names in JSON.</p>
     </section>
     <section id="inspect" class="panel" aria-label="Rendering report" hidden>
       <div class="row heading">

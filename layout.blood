@@ -65,6 +65,10 @@ fn valid_chart(chart: Chart) -> str {
     }
     if s.unit.len() > 64 || s.prefix.len() > 64 { return "Keep unit and prefix within 64 bytes each." }
     for name in chart.categories { if !struktur.xml_text_valid(name) { return "Invalid category text." } }
+    if s.date_x && !chart.xs.is_empty() {
+        let problem = check_date_coordinates(chart)
+        if !problem.is_empty() { return problem }
+    }
     for x in chart.xs {
         if !std.f64.is_finite(x) || std.f64.abs(x) > 1e12 { return "Invalid scatter x value." }
     }

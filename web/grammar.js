@@ -37,7 +37,7 @@
   document.querySelectorAll('[data-icon]').forEach(n => drawIcon(n,n.dataset.icon));
   const engine = createEngine(Uint8Array.from(atob(binary),c=>c.charCodeAt(0)));
   const modes = Array.from(document.querySelectorAll('[data-panel]'));
-  const names = ['Range band','Facets','Regression','Rolling mean','Log scale','Cumulative','Difference','Stacked'];
+  const names = ['Range band','Facets','Regression','Rolling mean','Log scale','Cumulative','Difference','Stacked','Calendar'];
   const marks = ['line','point','bar','area','band','rule'];
   const stats = {identity:'Original values',rolling:'Rolling mean',mean:'Mean',median:'Median',regression:'Linear fit',cumulative:'Cumulative',change:'Change'};
   const cap = s => s[0].toUpperCase()+s.slice(1);
@@ -220,7 +220,51 @@
     s.layers.splice(i+direction,0,item);
   },i+direction);
 
+  function renderAxis(host) {
+    const {spec}=current;
+    host.replaceChildren();
+    host.hidden=!!spec.xs;
+    if(host.hidden) return;
+    host.className='axisChoice';
+    const blocked=spec.layers.some(l=>l.mark==='bar') ||
+      (spec.recipe && !['line','area','scatter'].includes(spec.recipe));
+    const row=el('div','row'), options=el('div');
+    options.setAttribute('role','group');
+    options.setAttribute('aria-label','X spacing');
+    options.setAttribute('aria-describedby',host.id+'Hint');
+    row.append(el('h3',null,'X spacing'),options);
+    for(const enabled of [false,true]) {
+      const button=el('button',null,enabled?'Calendar days':'Categories');
+      button.disabled=enabled && !!blocked;
+      button.setAttribute('aria-pressed',String(enabled===!!spec.dateX));
+      button.onclick=()=>{
+        if(enabled===!!spec.dateX) return;
+        change(s=>{
+          // Keep the marks and overlays when leaving a recipe's required X scale.
+          if(s.recipe) {
+            const mark=s.recipe==='scatter'?'point':s.recipe;
+            s.layers.unshift(...s.series.map(({name},i)=>({
+              mark,y:name,...(mark==='line' && s.theme==='ink' && i>0?{dashed:true}:{})
+            })));
+            delete s.recipe;
+          }
+          if(enabled) s.dateX=true;
+          else delete s.dateX;
+        },-1);
+        host.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      };
+      options.append(button);
+    }
+    const hint=el('p',null,blocked
+      ? 'This chart needs categories. Use line, area or point layers without bars for calendar days.'
+      : spec.dateX?'Gaps show elapsed days. Enter YYYY-MM-DD in row order.'
+      : 'Rows are equally spaced. Use YYYY-MM-DD labels to switch to calendar days.');
+    if(spec.recipe && !blocked) hint.textContent+=' Switching converts the recipe to layers.';
+    hint.id=host.id+'Hint';
+    host.append(row,hint);
+  }
   function renderLayers() {
+    renderAxis($('layerAxis'));
     const {spec} = current;
     const layers=spec.layers;
     const stack=$('stack'),settings=$('settings');
@@ -233,7 +277,7 @@
     recipe.replaceChildren();
     function recipeField(container) {
       const fieldset=el('div','fields');
-      const options=spec.xs?['scatter']:['line','area','bar','horizontal','stacked','dot','dumbbell','slope','difference'].filter(k=>{
+      const options=(spec.xs||spec.dateX)?['scatter']:['line','area','bar','horizontal','stacked','dot','dumbbell','slope','difference'].filter(k=>{
         if(['difference','dumbbell'].includes(k) && spec.series.length!==2) return false;
         if(['dot','horizontal','dumbbell'].includes(k) && layers.some(l=>!['point','rule'].includes(l.mark))) return false;
         if(k==='slope' && !spec.facet && spec.categories.length!==2) return false;
@@ -282,7 +326,7 @@
       const f=el('div','fields');
       item.append(f);
       const set=(key,v)=>change(s=>s.layers[i][key]=v);
-      const available=marks.filter(m=>(!['dot','dumbbell','horizontal'].includes(spec.recipe)||['point','rule'].includes(m))&&!(m==='bar'&&spec.xs)&&!(m==='band'&&series.length<2)
+      const available=marks.filter(m=>(!['dot','dumbbell','horizontal'].includes(spec.recipe)||['point','rule'].includes(m))&&!(m==='bar'&&(spec.xs||spec.dateX))&&!(m==='band'&&series.length<2)
         &&!(spec.scale==='log'&&['bar','area'].includes(m)));
       choose(f,'Mark',available,l.mark,m=>change(s=>{
         const next=s.layers[i];
@@ -377,6 +421,7 @@
   };
 
   function grid() {
+    renderAxis($('dataAxis'));
     const {spec} = current;
     const categories=spec.categories||spec.xs;
     const n=categories.length, start=page*100, end=Math.min(n,start+100);
@@ -386,7 +431,7 @@
     $('forward').disabled=end===n;
     const table=el('table');
     const header=table.createTHead().insertRow();
-    const columns=[...(spec.facet?['Facet']:[]),...(spec.categories?['Category']:[]),...(spec.xs?['X']:[]),...spec.series.map(s=>s.name)];
+    const columns=[...(spec.facet?['Facet']:[]),...(spec.categories?[spec.dateX?'Date':'Category']:[]),...(spec.xs?['X']:[]),...spec.series.map(s=>s.name)];
     for(const name of columns) {
       const th=el('th',null,name);
       th.scope='col';
@@ -399,6 +444,13 @@
         if(!spec[field]) continue;
         const th=el('th',null,spec[field][i]);
         th.scope='row';
+        if(field==='categories' && !spec.xs) {
+          const label=el('input');
+          label.value=spec.categories[i];
+          label.setAttribute('aria-label','Row '+(i+1)+(spec.dateX?' date':' category'));
+          label.onchange=()=>change(next=>next.categories[i]=label.value);
+          th.replaceChildren(label);
+        }
         r.append(th);
       }
       spec.series.forEach((s,j)=>{
@@ -516,11 +568,23 @@
     if(!file) return;
     $('file').value='';
     try {
-      if(file.size>4194304) throw Error('Open a JSON specification up to 4 MiB.');
+      if(file.size>4194304) throw Error('Open a JSON, CSV or TSV file up to 4 MiB.');
       const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      const table=/\.(csv|tsv)$/i.test(file.name);
+      let source=text;
+      if(table) {
+        if(!text.trim()) throw Error('Open a table with column headers and at least one row.');
+        const {categories,series}=engine({type:'line'},text).report.data;
+        source=pretty({
+          type:'layers',title:file.name.slice(0,-4),categories,series,
+          layers:series.map(({name})=>({mark:'line',y:name}))
+        });
+      }
+      draw(source,-1);
       openLayer=-1;
       page=0;
-      draw(text,-1);
+      panel(table?'layers':active);
+      if(table) $('layers').scrollTop=0;
       notify('Opened '+file.name);
     } catch(e) { notify(e.message) }
   };

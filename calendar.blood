@@ -1,0 +1,66 @@
+namespace chartur
+
+// Whole days keep the projection independent of clocks and time zones.
+fn date_text(day: f64) -> str {
+    std.time.format_date(std.time.civil_from_days(day.to_i64()))
+}
+
+fn check_date_coordinates(chart: Chart) -> str {
+    // Typed callers can edit a parsed chart, including the cached xs.
+    // Reject stale or out-of-range coordinates before narrowing to i64.
+    let first = std.time.days_from_civil(std.time.Date {year:0,month:1,day:1}).to_f64()
+    let last = std.time.days_from_civil(std.time.Date {year:9999,month:12,day:31}).to_f64()
+    if chart.xs.len() != chart.categories.len() { return "Provide one date per row." }
+    for i in 0..chart.xs.len() {
+        let v = chart.xs[i]
+        if !std.f64.is_finite(v) || v < first || v > last || std.f64.floor(v) != v || date_text(v) != chart.categories[i] {
+            return "Date and coordinate disagree at row ${i+1}. Clear xs to recompute dates."
+        }
+    }
+    ""
+}
+
+// Retain the observed endpoints. Add day or calendar-month boundaries
+// only if both neighbours have room for a full ISO date. The number of
+// iterations depends on the available width, never on the number of days.
+fn date_axis(xs: [f64], width: f64, font: f64) -> Axis {
+    let lo = xs[0]
+    let hi = lo
+    for v in xs {
+        lo = std.f64.min(lo,v)
+        hi = std.f64.max(hi,v)
+    }
+    if lo == hi { return Axis {lo:lo-0.5,hi:hi+0.5,step:1.0,ticks:[lo]} }
+    let ticks: Vec<f64> = [lo]
+    let needed = std.f64.ceil((hi-lo)*(text_width("0000-00-00",font)+font*0.8)/width)
+    if needed <= 14.0 {
+        let stride = if needed <= 1.0 { 1.0 } else if needed <= 2.0 { 2.0 } else if needed <= 7.0 { 7.0 } else { 14.0 }
+        let tick = lo+stride
+        while tick <= hi-needed {
+            ticks.push(tick)
+            tick += stride
+        }
+    } else {
+        // Align to month, quarter or year boundaries. The shortest month
+        // has 28 days. Ten thousand years cover the whole input range.
+        let months = 120000i64
+        for stride in [1i64,2,3,6,12,24,60,120,240,600,1200,2400,6000,12000,24000,60000] {
+            if stride.to_f64()*28.0 >= needed {
+                months = stride
+                break
+            }
+        }
+        let start = std.time.civil_from_days(lo.to_i64())
+        let month = std.time.add_days(start,1-start.day.to_i64())
+        let index = start.year.to_i64()*12+start.month.to_i64()-1
+        let tick = std.time.add_months(month,months-index%months)
+        loop {
+            let day = std.time.days_from_civil(tick).to_f64()
+            if day > hi-needed { break }
+            if day >= lo+needed { ticks.push(day) }
+            tick = std.time.add_months(tick,months)
+        }
+    }
+    ticks.push(hi)
+    Axis {lo:lo,hi:hi,step:1.0,ticks:move ticks}
+}

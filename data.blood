@@ -126,6 +126,7 @@ priv fn selected_columns(headers: Vec<str>, x: u64, y: str) -> Vec<u64> fails { 
 
 priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
     if input.len() > 4194304 { fail ChartError { message: "CSV exceeds 4 MiB" } }
+    if spec.date_x && spec.numeric_x { fail ChartError {message:"Choose either dateX or numericX."} }
     let pos = if input.starts_with("\u{feff}") { 3u64 } else { 0u64 }
     let sep = 0u8
     let headers = csv_record(input, mut pos, 1, mut sep)?
@@ -164,7 +165,7 @@ priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
         }
         chart.categories.push(cells[x].clone())
         if f < headers.len() { chart.spec.facet.push(cells[f].trim()) }
-        if spec.kind == "scatter" || spec.recipe == "scatter" || spec.numeric_x {
+        if !spec.date_x && (spec.kind == "scatter" || spec.recipe == "scatter" || spec.numeric_x) {
             chart.xs.push(csv_number(cells[x].trim(), headers[x], row, sep)?)
         }
         for j in 0..columns.len() {
@@ -177,6 +178,7 @@ priv fn read_csv(input: str, spec: Spec) -> Chart fails { ChartError } {
         }
     }
     if chart.categories.is_empty() { fail ChartError { message: "CSV needs at least one data row" } }
+    if chart.spec.date_x { chart.xs = date_values(chart.categories,2)? }
     check_bindings(chart)?
     chart
 }
@@ -303,6 +305,31 @@ priv fn json_facet(items: std.json.DocNode) -> Vec<str> fails { ChartError } {
     labels
 }
 
+// Keep the ISO strings for tables. Store one exact whole-day coordinate
+// per row so statistics, panels and fit candidates reuse the same projection.
+priv fn date_values(labels: [str], first_row: u64) -> Vec<f64> fails { ChartError } {
+    let days = Vec.with_capacity<f64>(labels.len())
+    for i in 0..labels.len() {
+        let date = try { std.time.parse_date(labels[i])? } catch {
+            std.Malformed { at } => fail ChartError {message:"Invalid dateX at row ${i+first_row}, byte $at. Expected YYYY-MM-DD."}
+        }
+        days.push(std.time.days_from_civil(date).to_f64())
+    }
+    move days
+}
+
+// A typed Chart may bypass both parsers. Resolve that case once at entry.
+fn prepare_dates(mut c: Chart) {
+    if !c.spec.date_x || !c.xs.is_empty() || !c.error.is_empty() || c.categories.len() > 10000 { return }
+    let days = try { date_values(c.categories,1)? } catch {
+        ChartError {message} => {
+            c.error = message
+            return
+        }
+    }
+    c.xs = move days
+}
+
 priv fn check_bindings(chart: Chart) fails { ChartError } {
     let problem = grammar_input_error(chart)
     if !problem.is_empty() { fail ChartError { message: problem } }
@@ -355,6 +382,7 @@ priv fn json_spec(root: std.json.DocNode, csv: bool) -> Spec fails { ChartError 
                 spec.highlight = n.to_i32()
             },
             "facetBy" if csv => spec.facet_by = json_text(value,key)?,
+            "dateX" => spec.date_x = json_bool(value,key)?,
             "numericX" if csv => spec.numeric_x = json_bool(value,key)?,
             "x" if csv => spec.x = json_text(value, key)?,
             "y" if csv => spec.y = json_text(value, key)?,
@@ -368,6 +396,7 @@ priv fn json_spec(root: std.json.DocNode, csv: bool) -> Spec fails { ChartError 
     if seen.contains("recipe") && spec.recipe.is_empty() {
         fail ChartError { message: "Empty recipe name." }
     }
+    if spec.kind != "layers" && seen.contains("dateX") { fail ChartError {message:"dateX requires type layers."} }
     if spec.kind != "layers" && (seen.contains("numericX") || seen.contains("facetBy") || seen.contains("recipe") || seen.contains("layers") || seen.contains("facet") ||
         seen.contains("columns") || seen.contains("scale")) {
         fail ChartError { message: "Use type 'layers' with recipe, layers, facet, columns or scale." }
@@ -410,6 +439,9 @@ priv fn json_series(item: std.json.DocNode, rows: u64) -> Series fails { ChartEr
 
 priv fn json_data(root: std.json.DocNode, move spec: Spec) -> Chart fails { ChartError } {
     let chart = Chart { spec }
+    if chart.spec.date_x && root.get("xs").is_some() {
+        fail ChartError {message:"dateX uses categories. Remove xs."}
+    }
     if chart.spec.kind == "scatter" || (chart.spec.kind == "layers" && root.get("xs").is_some()) {
         let xs = json_array(root, "xs", 10000)?
         let it = xs.elems()
@@ -438,6 +470,7 @@ priv fn json_data(root: std.json.DocNode, move spec: Spec) -> Chart fails { Char
             chart.categories.push(move label)
         }
     }
+    if chart.spec.date_x { chart.xs = date_values(chart.categories,1)? }
     let series = json_array(root, "series", 8)?
     let it = series.elems()
     while it.next(series) is .Some(v) {
@@ -477,10 +510,15 @@ pub fn parse_json(input: str) -> Chart {
 fn grammar_input_error(chart: Chart) -> str {
     let spec = chart.spec
     if spec.kind != "layers" {
+        if spec.date_x { return "dateX requires type layers." }
         if spec.numeric_x || !spec.facet_by.is_empty() || !spec.recipe.is_empty() || !spec.layers.is_empty() || !spec.facet.is_empty() || spec.columns != 2 || spec.scale != "linear" {
             return "Use type 'layers' with recipe, layers, facet, columns or scale."
         }
         return ""
+    }
+    if spec.date_x {
+        if spec.numeric_x { return "Choose either dateX or numericX." }
+        if !spec.recipe.is_empty() && spec.recipe != "scatter" { return "dateX supports explicit layers or the scatter recipe." }
     }
     let recipe = spec.recipe
     if recipe.is_empty() {
@@ -489,7 +527,7 @@ fn grammar_input_error(chart: Chart) -> str {
         if recipe == "layers" || !has_type(recipe) { return "Unknown recipe '$recipe'." }
         if chart.series.len() + spec.layers.len() > 8 { return "Use at most 8 series and overlays combined." }
         if recipe == "scatter" {
-            if chart.xs.is_empty() { return "Scatter recipe requires numeric xs." }
+            if chart.xs.is_empty() && !spec.date_x { return "Scatter recipe requires numeric xs." }
         } else if !chart.xs.is_empty() { return "Only the scatter recipe accepts numeric xs." }
         if (recipe == "difference" || recipe == "dumbbell") && chart.series.len() != 2 {
             return "The '$recipe' recipe requires exactly two series."
@@ -556,6 +594,7 @@ fn grammar_input_error(chart: Chart) -> str {
             continue
         }
         if layer.value.is_some() { return "Only rule layers take a value at layers[$i]." }
+        if mark == "bar" && spec.date_x { return "Bar layers require categories without dateX." }
         if mark == "bar" && !chart.xs.is_empty() { return "Bar layers require categories without numeric xs." }
         if (mark == "area" || mark == "bar") && spec.scale == "log" {
             return "A log scale cannot include the zero baseline of '$mark' at layers[$i]."

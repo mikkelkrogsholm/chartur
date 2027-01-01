@@ -176,6 +176,12 @@ function checkPath(d, expected) {
 }
 
 function checkPanels(spec, report, panels) {
+  const day=label=>Date.parse(label+'T00:00:00Z')/86400000;
+  const coords=spec.dateX ? spec.categories.map(day) : spec.xs;
+  if(spec.dateX) {
+    assert.equal(report.dateX,true);
+    assert.deepEqual(report.xDomain,[Math.min(...coords),Math.max(...coords)]);
+  }
   assert.equal(report.scale,spec.scale || 'linear');
   assert.equal(report.width,spec.width);
   assert.equal(report.height,spec.height);
@@ -186,7 +192,7 @@ function checkPanels(spec, report, panels) {
   assert.equal(report.missing,missing);
   assert.equal(report.marks,report.rows*report.series-missing);
   assert.equal(report.coverage.visibleCategories,panels.reduce((k,p)=>k+p.categories.length,0));
-  assert.equal(report.coverage.totalCategories,spec.xs ? 0 : report.rows);
+  assert.equal(report.coverage.totalCategories,coords ? 0 : report.rows);
   assert.equal(panels.length,names.length);
   assert.equal(report.panels.length,names.length);
   const [lo,hi] = report.domain;
@@ -214,9 +220,9 @@ function checkPanels(spec, report, panels) {
       assert.ok(box.right<=left || box.left>=right || box.bottom<=top || box.top>=bottom,'Panels overlap');
     }
     boxes.push({left,top,right,bottom});
-    const xs=rows.map((r,i)=>spec.xs ? spec.xs[r] : i);
+    const xs=rows.map((r,i)=>coords ? coords[r] : i);
     const x=i=>{
-      const t=spec.xs ? (xs[i]-report.xDomain[0])/(report.xDomain[1]-report.xDomain[0]) :
+      const t=coords ? (xs[i]-report.xDomain[0])/(report.xDomain[1]-report.xDomain[0]) :
         bars || rows.length===1 ? (i+0.5)/rows.length : i/(rows.length-1);
       assert.ok(t>=-1e-8 && t<=1.00000001,'X value outside domain');
       return plot.x+plot.width*t;
@@ -229,9 +235,13 @@ function checkPanels(spec, report, panels) {
     assert.ok(panel.ticks.length>=2,'Insufficient y ticks');
     assert.equal(new Set(panel.ticks.map(t=>t[3])).size,panel.ticks.length,'Duplicate y labels');
     assert.deepEqual(panel.ticks.map(t=>t[0]),report.ticks,'Y tick report');
-    if (spec.xs) {
+    if (coords) {
       assert.ok(panel.xTicks.length>=2,'Insufficient x ticks');
       assert.equal(new Set(panel.xTicks.map(t=>t[1])).size,panel.xTicks.length,'Duplicate x labels');
+      if(spec.dateX) {
+        assert.deepEqual(panel.xTicks.map(t=>t[1]),report.dateTicks);
+        assert.deepEqual(panel.xTicks.map(t=>t[0]),report.dateTicks.map(day));
+      }
       const [a,b]=report.xDomain;
       for (const [tick,,anchor] of panel.xTicks) near(anchor,plot.x+plot.width*(tick-a)/(b-a),'X tick');
     } else {

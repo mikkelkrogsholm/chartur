@@ -1,14 +1,18 @@
-# Chartur 0.4.0
+# Chartur 0.5.0
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.4.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.5.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
 [Downloads](https://github.com/mikkelkrogsholm/chartur/releases/latest) · [Blood API](docs/builder.md) · [Web API](docs/web.md) · [Layered JSON](docs/grammar-input.md) · [0.4 engine verification](docs/verification-04.md)
 
 [**Try the label demo**](https://mikkelkrogsholm.github.io/chartur/#fit) · Switch between narrow columns, horizontal bars and the size Chartur recommends. In the 500-chart test, full label coverage rose from 447 to 491 charts.
+
+## Show the gap between readings
+
+Try **Calendar** in [Grammar](https://mikkelkrogsholm.github.io/chartur/Grammar.html). Switch **X spacing** from **Categories** to **Calendar days**. The empty summer weeks appear between the same two observations. [Use your own dates](docs/grammar-input.md#calendar-dates) · [See the checks](docs/verification-05.md)
 
 ## Embed a chart with one file
 
@@ -78,13 +82,13 @@ The same layers can be declared in JSON.
 | Part | Options |
 | --- | --- |
 | Marks in paint order | Line, point, bar, area, band and rule |
-| Encodings | Category or numeric x, named y and y2, point area, fixed color and dash |
+| Encodings | Category, numeric or calendar x, named y and y2, point area, fixed color and dash |
 | [Statistics](docs/stats.md) | Identity, mean, median, trailing window, cumulative sum, change, least-squares fit |
 | Value scales | Linear, logarithmic and signed square root |
 | Small multiples | Up to twelve panels in one to four columns |
 | Recipes | All ten classic types can form the base of a composition |
 
-Open **Chartur.html** locally. Select **Grammar** to explore [eight layered examples](web/grammar-examples.json). Select **Edit as layers** on a Studio chart to copy its data and chart type to Grammar. A reference line becomes a rule. Notes, row highlights and compact mode stay in Studio. Switch back to Studio to recover the original. Export JSON to keep changes after closing the file.
+Open **Chartur.html** locally. Select **Grammar** to explore [nine layered examples](web/grammar-examples.json). Try **Calendar** and switch **X spacing** between **Categories** and **Calendar days** to see how time between lake visits changes the chart. Select **Edit as layers** on a Studio chart to copy its data and chart type to Grammar. A reference line becomes a rule. Notes, row highlights and compact mode stay in Studio. Switch back to Studio to recover the original. Export JSON to keep changes after closing the file.
 
 Use the [layer schema](grammar.schema.json) for compositions and the [classic schema](chartur.schema.json) for simple charts. [Input guide](docs/grammar-input.md) · [Fluent builder](docs/builder.md) · [CLI cookbook](docs/cookbook.md)
 
@@ -163,13 +167,13 @@ node node_modules/playwright-core/cli.js install chromium firefox webkit
 ./verify.sh
 ```
 
-See the [0.2 measurements](docs/verification-02.md), [classic test design](docs/benchmark.md) and [0.1 comparison with Observable Plot and Vega-Lite](docs/comparison.md). Browser font substitution can change text metrics. The renderer estimates glyph widths, and very dense charts may omit labels or shorten names. Inspect warnings before publishing. Line categories use row order even when labels look like dates. Use scatter for irregular numeric spacing.
+See the [0.2 measurements](docs/verification-02.md), [classic test design](docs/benchmark.md) and [0.1 comparison with Observable Plot and Vega-Lite](docs/comparison.md). Browser font substitution can change text metrics. The renderer estimates glyph widths, and very dense charts may omit labels or shorten names. Inspect warnings before publishing. By default, categories follow row order even when labels look like dates. For irregular sampling, use [calendar dates](docs/grammar-input.md#calendar-dates) in layered charts or numeric coordinates in scatterplots.
 
 Input limits are 4 MiB, 10,000 rows, eight series, up to eight layers or eight classic notes, and absolute values up to 10¹². Canvas dimensions range from 320 × 320 to 2400 × 1600. The browser host caps encoded output at 32 MiB. All gallery datasets are illustrative.
 
 
 ## Scope of 0.3
 
-Coordinates are Cartesian. Within a panel, lines follow input order and categorical axes use local row positions. Use numeric x values to compare irregular sampling or different row sets. Shared values and scales do not reorder the data. A band requires a lower and upper series in the correct order. Log scales require positive values and do not support zero-based bars or areas. A horizontal recipe accepts point and rule overlays. The layer limit includes the base series of a recipe.
+Coordinates are Cartesian. Within a panel, lines follow input order and categorical axes use local row positions. Use numeric x values or `dateX: true` to compare irregular sampling or different row sets. Shared values and scales do not reorder the data. A band requires a lower and upper series in the correct order. Log scales require positive values and do not support zero-based bars or areas. A horizontal recipe accepts point and rule overlays. The layer limit includes the base series of a recipe.
 
 Custom layer colors are checked against the canvas background. Overlapping fills, marks and color-vision differences still need visual review. The inspector reports missing rows, compacted labels and other layout compromises. A successful render does not imply a statistically meaningful model.

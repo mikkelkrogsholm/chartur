@@ -305,5 +305,30 @@
     "height": 560,
     "zero": true,
     "source": "Illustrative data"
+  },
+  {
+    "type": "layers",
+    "dateX": true,
+    "title": "A gap in the summer readings",
+    "subtitle": "Lake temperature · No visits in June or July",
+    "categories": [
+      "2024-01-03", "2024-01-19", "2024-02-24", "2024-03-08", "2024-04-04",
+      "2024-04-22", "2024-05-07", "2024-05-28", "2024-08-16", "2024-09-10",
+      "2024-09-25", "2024-10-19", "2024-11-05", "2024-12-03", "2024-12-29"
+    ],
+    "series": [
+      { "name": "Reading", "values": [4, 2, 5, 6, 8, 12, 14, 17, 22, 18, 14, 13, 9, 7, 4] },
+      { "name": "Low", "values": [2, 1, 2, 3, 5, 7, 9, 12, 16, 13, 11, 8, 6, 4, 2] },
+      { "name": "High", "values": [6, 5, 6, 7, 9, 11, 14, 18, 21, 19, 17, 14, 11, 8, 6] }
+    ],
+    "layers": [
+      { "mark": "band", "y": "Low", "y2": "High", "label": "Usual range", "color": "#19747B" },
+      { "mark": "point", "y": "Reading", "label": "Survey reading", "color": "#BD491A" }
+    ],
+    "theme": "paper",
+    "width": 960,
+    "height": 560,
+    "source": "Illustrative data",
+    "unit": " °C"
   }
 ]

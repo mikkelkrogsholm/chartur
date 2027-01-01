@@ -7,6 +7,8 @@ node tests/cookbook.cjs
 node tests/compact.cjs
 node tests/schema.cjs
 node tests/grammar-schema.cjs
+node tests/calendar.cjs
+node tests/calendar-sweep.mjs
 node tests/recipes.cjs
 node tests/grammar.cjs
 node tests/grammar.cjs --capacity
@@ -24,6 +26,7 @@ node tests/studio.cjs --screenshots
 node tests/module.cjs
 node tests/element.cjs
 node tests/grammar-studio.cjs --screenshots
+node tests/calendar-studio.cjs
 node tests/embedded.cjs
 node tests/reversal.cjs
 if [ -n "${CHARTUR_PREVIOUS_WASM:-}" ]; then

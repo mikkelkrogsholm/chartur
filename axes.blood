@@ -52,7 +52,8 @@ fn x_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Cov
     for i in 0..count {
         let x = if scatter { l.left+(l.right-l.left)*(l.x_axis.ticks[i]-l.x_axis.lo)/(l.x_axis.hi-l.x_axis.lo) }
             else if l.sideways { map_value(l,l.axis.ticks[i]) } else { category_position(chart,l,i) }
-        let name = if scatter { display_number(l.x_axis.ticks[i],l.x_axis.step,chart.spec.locale == "da") }
+        let name = if chart.spec.date_x { date_text(l.x_axis.ticks[i]) }
+            else if scatter { display_number(l.x_axis.ticks[i],l.x_axis.step,chart.spec.locale == "da") }
             else if l.sideways { tick_text(chart.spec,l.axis,l.axis.ticks[i]) } else { chart.categories[i].clone() }
         let w = text_width(name,l.font)
         max_label = std.f64.max(max_label,w)
@@ -77,7 +78,8 @@ fn x_labels(mut svg: str, chart: Chart, l: Layout, p: Palette, mut coverage: Cov
         let right = x+widths[i]*0.5
         if x-widths[i]*0.5 < last[lane] || right > l.w-1.0 { continue }
         if i > 0 && i < n-1 && (!stagger || lane == (n-1)%2) && right+gap > stop { continue }
-        let attrs = if scatter { " data-xtick=\"${std.json.encode(l.x_axis.ticks[i])}\"" }
+        let attrs = if chart.spec.date_x { " data-xtick=\"${std.json.encode(l.x_axis.ticks[i])}\" data-date=\"${names[i]}\"" }
+            else if scatter { " data-xtick=\"${std.json.encode(l.x_axis.ticks[i])}\"" }
             else if l.sideways { " data-tick=\"${std.json.encode(l.axis.ticks[i])}\"" }
             else { " data-category=\"$i\"" }
         let target = if scatter || l.sideways { x } else { category_position(chart,l,i) }

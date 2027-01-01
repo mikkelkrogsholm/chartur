@@ -34,6 +34,19 @@
   ],
   "allOf": [
     {
+      "if": { "$ref": "#/$defs/datesEnabled" },
+      "then": {
+        "required": ["categories"],
+        "properties": {
+          "xs": false,
+          "categories": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" }
+          }
+        }
+      }
+    },
+    {
       "if": { "required": ["xs"], "properties": { "xs": { "type": "array" } } },
       "then": {
         "properties": {
@@ -44,7 +57,12 @@
     },
     {
       "if": { "required": ["recipe"], "properties": { "recipe": { "const": "scatter" } } },
-      "then": { "required": ["xs"], "properties": { "xs": { "type": "array" } } }
+      "then": {
+        "anyOf": [
+          { "required": ["xs"], "properties": { "xs": { "type": "array" } } },
+          { "$ref": "#/$defs/datesEnabled" }
+        ]
+      }
     },
     {
       "if": { "required": ["recipe"], "properties": { "recipe": { "enum": ["difference", "dumbbell"] } } },
@@ -84,6 +102,9 @@
     }
   ],
   "$defs": {
+    "datesEnabled": {
+      "type": "object", "required": ["dateX"], "properties": { "dateX": { "const": true } }
+    },
     "csvOptions": {
       "title": "Layer settings for a separate CSV input",
       "type": "object",
@@ -96,7 +117,7 @@
         },
         {
           "if": { "required": ["numericX"], "properties": { "numericX": { "const": true } } },
-          "then": { "properties": { "recipe": { "const": "scatter" }, "layers": { "$ref": "#/$defs/noBars" } } }
+          "then": { "properties": { "dateX": { "const": false }, "recipe": { "const": "scatter" }, "layers": { "$ref": "#/$defs/noBars" } } }
         }
       ],
       "properties": {
@@ -193,12 +214,20 @@
           }
         },
         {
+          "if": { "$ref": "#/$defs/datesEnabled" },
+          "then": { "properties": { "recipe": { "const": "scatter" }, "layers": { "$ref": "#/$defs/noBars" } } }
+        },
+        {
           "if": { "required": ["recipe"], "properties": { "recipe": { "const": "scatter" } } },
           "then": { "properties": { "layers": { "$ref": "#/$defs/noBars" } } }
         }
       ],
       "properties": {
         "type": { "const": "layers" },
+        "dateX": {
+          "type": "boolean", "default": false,
+          "description": "Treat categories or the CSV x column as Gregorian YYYY-MM-DD dates. Distances use elapsed days. Valid calendar days are checked at runtime."
+        },
         "recipe": {
           "description": "Optional base chart for every panel. With a recipe the combined number of series and explicit layers cannot exceed eight.",
           "enum": ["line", "bar", "area", "stacked", "horizontal", "dot", "scatter", "slope", "difference", "dumbbell"]

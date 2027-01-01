@@ -9,6 +9,7 @@ pub struct Annotation {
 pub struct Spec {
     pub facet_by: str = ""
     pub numeric_x: bool = false
+    pub date_x: bool = false
     pub recipe: str = ""
     pub layers: Vec<Layer> = []
     pub facet: Vec<str> = []

@@ -61,7 +61,7 @@ function prepare(spec) {
 
 function expectedTable(spec) {
   const da = spec.locale === 'da', scatter = !!spec.xs;
-  const label = da ? 'Kategori' : 'Category';
+  const label = spec.dateX ? (da ? 'Dato' : 'Date') : (da ? 'Kategori' : 'Category');
   const columns = [scatter ? label : spec.xLabel || label];
   if (spec.facet) columns.push('Facet');
   if (scatter) columns.push(spec.xLabel || 'X');

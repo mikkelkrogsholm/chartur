@@ -34,6 +34,8 @@ pub fn fit(chart: Chart) -> Plan {
     let best = Coverage {}
     let plan = Plan {}
     let copy = chart.clone()
+    prepare_dates(mut copy)
+    if !copy.error.is_empty() { return Plan {error:copy.error.clone()} }
     let candidates = "["
     let widths = [w,w,480u64,680,960,1200,1600,2400,1440,1920]
     let heights = [h,std.num.min(1600u64,h+200),480,520,560,680,900,1600,1440,std.num.max(h,640u64)]
@@ -52,7 +54,7 @@ pub fn fit(chart: Chart) -> Plan {
         if duplicate { continue }
         copy.spec.width = width
         copy.spec.height = height
-        let result = render(copy)
+        let result = render_validated(copy)
         if attempts != 0 { candidates.push(",") }
         attempts += 1
         if !result.error.is_empty() {

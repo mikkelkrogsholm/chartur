@@ -50,7 +50,11 @@ const sized = {
   ...base, series: [...base.series, { name: 'Volume', values: [9, 15, 5, 2] }],
   layers: [{ ...point, size: 'Volume' }, line, { ...point, stat: 'mean', size: 'Volume' }],
 };
+const dated = {
+  ...base, dateX: true, categories: ['2023-12-30','2024-01-01','2024-02-29','2024-03-01'],
+};
 const valid = [
+  dated, { ...dated, recipe: 'scatter', layers: [] }, { ...base, dateX: false },
   sized,
   ...schema.examples, ...gallery, base,
   { ...base, categories: undefined, xs: [1, 2, 4, 8], scale: 'log', layers: [point, rule] },
@@ -66,6 +70,9 @@ for (const spec of valid) {
 }
 
 const invalid = [
+  { dateX: true }, { dateX: 'true' }, { ...dated, xs: [1,2,3,4] },
+  { ...dated, layers: [bar] }, { ...dated, recipe: 'line' },
+  { ...dated, categories: ['2024-00-01','2024-01-02','2024-01-03','2024-01-04'] },
   { type: 'line' }, { type: undefined }, { layers: undefined }, { layers: [] },
   { layers: Array(9).fill(line) }, { layers: [null] }, { categories: undefined },
   { columns: 0 }, { columns: 5 }, { columns: 2.5 }, { facet: [] }, { facet: [1] },
@@ -101,6 +108,7 @@ for (const spec of invalid) {
 // require a runtime check, even for structurally valid JSON.
 const thirteen = Array.from({ length: 13 }, (_, i) => String(i));
 const runtimeOnly = [
+  { ...dated, categories: ['1900-02-29', ...dated.categories.slice(1)] },
   { ...base, layers: [{ ...point, size: 'Missing' }] },
   { ...sized, series: [...base.series, { name: 'Volume', values: [9, -1, 5, 2] }] },
   { ...sized, series: [...base.series, { name: 'Volume', values: [0, null, 0, 0] }] },
@@ -143,7 +151,10 @@ for (const [i, size] of [9, 36, 4, 9].entries()) {
 const sparse = wasm(panelOptions, panelCSV.replace('7,9', '7,').replace('2,4', '2,0'));
 assert.equal(sparse.svg.match(/<circle data-row=/g).length, 2);
 assert.ok(sparse.report.warnings.some(w => w.includes('size')));
+const dateOptions = require('../examples/grammar/calendar.json');
+assert.ok(csvOptions(dateOptions), JSON.stringify(csvOptions.errors));
 const invalidOptions = [
+  { ...dateOptions, numericX: true }, { ...dateOptions, layers: [bar] },
   base, { ...options, x: 1 }, { ...options, scale: 'log' }, { ...options, numericX: true },
   { ...panelOptions, facet: ['East','West'] }, { ...panelOptions, numericX: 1 },
 ];
@@ -179,5 +190,5 @@ try {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 console.log('Layer schema passed for ' + valid.length + ' valid charts, ' + invalid.length +
-  ' invalid charts, ' + runtimeOnly.length + ' runtime constraints, ' + (invalidOptions.length + 2) +
+  ' invalid charts, ' + runtimeOnly.length + ' runtime constraints, ' + (invalidOptions.length + 3) +
   ' CSV option sets and all four --spec commands.');
