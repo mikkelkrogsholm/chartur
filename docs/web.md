@@ -2,7 +2,7 @@
 
 For plain HTML, see the [one-file web component](element.md). Use this ES module for the programmatic API.
 
-[Download chartur.mjs](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.3.0/chartur.mjs) or copy `build/chartur.mjs` into your site. This ES module contains the same Blood WebAssembly engine as Chartur Studio. It makes no network requests and needs no package dependencies or separate Wasm file.
+[Download chartur.mjs](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.3.1/chartur.mjs) or copy `build/chartur.mjs` into your site. This ES module contains the same Blood WebAssembly engine as Chartur Studio. It makes no network requests and needs no package dependencies or separate Wasm file.
 
 From a source checkout, run `./build.sh` to compile the engine. To bundle an existing `build/chartur.wasm`, run `node build-module.cjs`. Serve the module with a JavaScript MIME type such as `text/javascript`. Use a local HTTP server during development. For a file you can open directly from disk, use [Chartur Studio](../Chartur.html) or save the output of `html()`.
 

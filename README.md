@@ -1,8 +1,8 @@
-# Chartur 0.3.0
+# Chartur 0.3.1
 
 [![Chartur — Make a chart, layer by layer](site/cover.png)](https://mikkelkrogsholm.github.io/chartur/)
 
-[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.3.0/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
+[**Open Studio ↗**](https://mikkelkrogsholm.github.io/chartur/Chartur.html) · [**Explore Grammar ↗**](https://mikkelkrogsholm.github.io/chartur/Grammar.html) · [**Download offline ZIP**](https://github.com/mikkelkrogsholm/chartur/releases/download/v0.3.1/Chartur.zip) · [**Embed a chart**](https://mikkelkrogsholm.github.io/chartur/#embed)
 
 **A Grammar of Graphics in [Blood](https://blood-lang.org/) (blood-lang).** Turn CSV or JSON into responsive SVG charts. Start with a chart recipe, add layers, then split the same view across groups. The native CLI, web module and offline editors all use the same Blood renderer.
 
